@@ -40,7 +40,8 @@ const page = await ctx.newPage();
 watch(page);
 await page.goto(BASE);
 await page.waitForSelector('#titre');
-await page.waitForTimeout(3500);
+await page.waitForFunction(() => !document.getElementById('chargement'), null, { timeout: 60000 });
+await page.waitForTimeout(2500);
 await shot(page, '01_titre');
 
 await page.goto(`${BASE}?bot=1&graine=${SEED}&vitesse=24`);

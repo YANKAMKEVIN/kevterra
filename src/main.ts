@@ -56,6 +56,7 @@ class App {
   private loading = true;
   private titleAngle = 0;
   private camY = 0;
+  private loadingFor = 0;
 
   constructor() {
     const canvas = document.getElementById('vue') as HTMLCanvasElement;
@@ -230,7 +231,8 @@ class App {
     }
     if (this.state === 'titre' || (this.state === 'menu' && this.hud.root.classList.contains('cache'))) this.titleCamera(dt);
     const pending = this.renderer.frame(dt, this.time);
-    if (this.loading && pending <= Math.max(2, this.renderer.quality.radius * 2)) { this.loading = false; setLoading(null); }
+    if (this.loading) this.loadingFor += dt;
+    if (this.loading && (pending <= Math.max(2, this.renderer.quality.radius * 2) || this.loadingFor > 6)) { this.loading = false; this.loadingFor = 0; setLoading(null); }
     if (this.state !== 'titre') this.hud.update(g, dt);
     this.audio.updateMusic(g.isNight());
     requestAnimationFrame(() => this.loop());
