@@ -1,0 +1,20 @@
+import { it } from 'vitest';
+import { Game } from '../src/game/game';
+import { Bot, describeInventory } from '../src/bot/bot';
+it('bot run', () => {
+  const seed = Number(process.env.SEED ?? 42);
+  const g = new Game(seed);
+  const bot = new Bot(g);
+  const t0 = performance.now();
+  let lastPhase = '';
+  let lastLog = 0;
+  while (!bot.done && g.time < 4 * 3600) {
+    g.tick(1 / 30, bot.next());
+    for (const e of g.drainEvents()) if (e.t === 'quest' || e.t === 'death' || e.t === 'phare') console.log(Math.round(g.time), e.t, 'titre' in e ? e.titre : '', 'index' in e ? e.index : '');
+    if (bot.phase !== lastPhase) { lastPhase = bot.phase; console.log(Math.round(g.time), '>>', bot.phase); }
+    if (g.time - lastLog > 300) { lastLog = g.time; console.log(Math.round(g.time), 'pos', g.body.x.toFixed(0), g.body.y.toFixed(0), g.body.z.toFixed(0), 'hp', g.health, describeInventory(g)); }
+    if (performance.now() - t0 > 200000) break;
+  }
+  console.log('pos', g.body, bot.log.slice(-6), describeInventory(g), JSON.stringify([...g.stationsNear()]));
+  console.log('done', bot.done, bot.success, 'gameTime', Math.round(g.time), 'real', Math.round(performance.now() - t0), 'quests', g.done.size);
+});
