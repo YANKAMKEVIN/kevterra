@@ -1,11 +1,15 @@
-/** Gestion des maillages de tronçons : file de priorité, budget par image, déchargement. */
+/**
+ * Gestion des maillages de tronçons : file de priorité, budget par image, déchargement.
+ * Quand tout est construit et que le joueur reste dans le même tronçon, `update` ne fait
+ * rien (aucune allocation) : seuls les tronçons réellement modifiés sont remaillés.
+ */
 import * as THREE from 'three';
 import { CHUNK, chunkKey } from '../world/constants';
 import { World } from '../world/world';
 import { ChunkMesh, MeshPart, meshRegion } from './mesher';
 import { PAD, RVOL, extractRegion } from './region';
 
-interface Entry { solid: THREE.Mesh | null; water: THREE.Mesh | null; dirty: boolean }
+interface Entry { cx: number; cz: number; solid: THREE.Mesh | null; water: THREE.Mesh | null; dirty: boolean }
 
 export class ChunkRenderer {
   readonly group = new THREE.Group();
@@ -24,33 +28,44 @@ export class ChunkRenderer {
     });
   }
 
-  private urgent: string[] = [];
+  /** Tronçons touchés par un bloc modifié : remaillés dès l'image suivante, hors budget. */
+  private urgent = new Set<Entry>();
+  /** Plus rien à construire depuis la dernière mise à jour. */
+  private settled = false;
+  private lastPcx = NaN;
+  private lastPcz = NaN;
+  private lastRadius = -1;
+
   private markDirty(cx: number, cz: number, urgent: boolean): void {
-    const k = chunkKey(cx, cz);
-    const e = this.entries.get(k);
+    const e = this.entries.get(chunkKey(cx, cz));
     if (!e) return;
     e.dirty = true;
-    if (urgent) this.urgent.push(k);
+    this.settled = false;
+    if (urgent) this.urgent.add(e);
   }
 
-  /** Construit les maillages manquants dans la limite du budget (ms). */
+  /** Construit les maillages manquants dans la limite du budget (ms) ; renvoie le nombre restant. */
   update(px: number, pz: number, budgetMs: number): number {
-    const t0 = performance.now();
     const pcx = Math.floor(px / CHUNK), pcz = Math.floor(pz / CHUNK);
-    for (const k of this.urgent.splice(0)) {
-      const [cx, cz] = k.split(',').map(Number);
-      this.build(cx, cz);
-    }
-    for (const [k, e] of this.entries) {
-      const [cx, cz] = k.split(',').map(Number);
-      if (Math.abs(cx - pcx) > this.radius + 1 || Math.abs(cz - pcz) > this.radius + 1) {
-        this.dispose(e);
-        this.entries.delete(k);
+    const moved = pcx !== this.lastPcx || pcz !== this.lastPcz || this.radius !== this.lastRadius;
+    if (!moved && this.settled && this.urgent.size === 0) return 0;
+    const t0 = performance.now();
+    for (const e of this.urgent) if (e.dirty) this.build(e.cx, e.cz);
+    this.urgent.clear();
+    if (moved) {
+      this.lastPcx = pcx; this.lastPcz = pcz; this.lastRadius = this.radius;
+      const keep = this.radius + 1;
+      for (const [k, e] of this.entries) {
+        if (Math.abs(e.cx - pcx) > keep || Math.abs(e.cz - pcz) > keep) {
+          this.dispose(e);
+          this.entries.delete(k);
+        }
       }
     }
     const want: [number, number, number][] = [];
+    const r2 = (this.radius + 0.5) ** 2;
     for (let dz = -this.radius; dz <= this.radius; dz++) for (let dx = -this.radius; dx <= this.radius; dx++) {
-      if (dx * dx + dz * dz > (this.radius + 0.5) ** 2) continue;
+      if (dx * dx + dz * dz > r2) continue;
       const e = this.entries.get(chunkKey(pcx + dx, pcz + dz));
       if (!e || e.dirty) want.push([pcx + dx, pcz + dz, dx * dx + dz * dz]);
     }
@@ -61,13 +76,15 @@ export class ChunkRenderer {
       this.build(cx, cz);
       built++;
     }
-    return want.length - built;
+    const left = want.length - built;
+    this.settled = left === 0;
+    return left;
   }
 
   private build(cx: number, cz: number): void {
     const k = chunkKey(cx, cz);
     let e = this.entries.get(k);
-    if (!e) { e = { solid: null, water: null, dirty: true }; this.entries.set(k, e); }
+    if (!e) { e = { cx, cz, solid: null, water: null, dirty: true }; this.entries.set(k, e); }
     extractRegion(this.world, cx, cz, this.region);
     const m: ChunkMesh = meshRegion(this.region);
     e.solid = this.apply(e.solid, m.solid, this.solidMat, cx, cz);
@@ -101,6 +118,9 @@ export class ChunkRenderer {
   clear(): void {
     for (const e of this.entries.values()) this.dispose(e);
     this.entries.clear();
+    this.urgent.clear();
+    this.settled = false;
+    this.lastPcx = NaN;
   }
 
   get loaded(): number { return this.entries.size; }

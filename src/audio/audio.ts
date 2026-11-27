@@ -41,6 +41,16 @@ export class Audio {
     this.applyVolumes();
   }
 
+  /** Met le son en veille (onglet caché) sans perdre le contexte. */
+  suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => {});
+  }
+
+  /** Reprend après `suspend` (sans effet tant que le son n'a pas été débloqué par un geste). */
+  resume(): void {
+    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+  }
+
   applyVolumes(): void {
     if (!this.master) return;
     this.master.gain.value = this.volume;

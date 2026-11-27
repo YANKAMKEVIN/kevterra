@@ -62,7 +62,7 @@ class App {
     const canvas = document.getElementById('vue') as HTMLCanvasElement;
     const saved = store.read();
     this.game = new Game(saved?.data.seed ?? 2026);
-    this.renderer = new Renderer(canvas, this.game, this.opts.radius || undefined);
+    this.renderer = new Renderer(canvas, this.game, this.opts.radius || undefined, params.has('bot') || params.has('capture'));
     if (!this.opts.radius) this.opts.radius = this.renderer.quality.radius;
     initIcons(this.renderer.atlas);
     this.controls = new Controls(canvas, {
@@ -82,7 +82,7 @@ class App {
     this.hud.root.classList.add('cache');
     document.body.append(this.hud.root, this.menu.root);
     window.addEventListener('resize', () => this.renderer.resize());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+    document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
     window.addEventListener('pagehide', () => this.save());
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock);
@@ -100,7 +100,7 @@ class App {
     this.audio.music = o.music;
     this.audio.applyVolumes();
     this.game.autoJump = o.autoJump;
-    if (o.radius && o.radius !== this.renderer.quality.radius) this.renderer.setRadius(o.radius);
+    if (o.radius && o.radius !== this.renderer.maxRadius) this.renderer.setRadius(o.radius);
     try { kv.setItem(OPT_KEY, JSON.stringify(o)); } catch { /* stockage plein ou interdit */ }
   }
 
@@ -204,9 +204,23 @@ class App {
     if (this.game.craft(r)) this.audio.play('fabrique');
   }
 
+  /** Onglet caché : on sauvegarde, on coupe le son et la boucle ne simule ni ne dessine plus. */
+  hidden = false;
+  onVisibility(hidden: boolean): void {
+    this.hidden = hidden;
+    if (hidden) { this.save(); this.audio.suspend(); }
+    else { this.last = performance.now(); this.acc = 0; this.audio.resume(); }
+  }
+
   // ————— Boucle —————
   loop(): void {
     const now = performance.now();
+    if (this.hidden) {
+      // Certains navigateurs continuent d'appeler requestAnimationFrame (cadre intégré, aperçu) : on ne fait rien.
+      this.last = now;
+      requestAnimationFrame(() => this.loop());
+      return;
+    }
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
