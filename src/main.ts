@@ -216,7 +216,11 @@ class App {
       const speed = this.bot ? Number(params.get('vitesse') ?? 1) : 1;
       this.acc += dt * speed;
       let steps = 0;
-      while (this.acc >= STEP && steps < 8 * speed) {
+      // Mode bot : on simule au budget de temps CPU, indépendamment de la cadence
+      // d'affichage (les machines de CI rendent parfois à 1–2 i/s en logiciel).
+      if (this.bot) this.acc = Math.max(this.acc, STEP * 8 * speed);
+      const budgetEnd = now + (this.bot ? 28 : 1e9);
+      while (this.acc >= STEP && steps < 8 * speed && performance.now() < budgetEnd) {
         const input = this.bot ? this.bot.next() : this.controls.read();
         if (this.bot) { this.controls.yaw = input.yaw; this.controls.pitch = input.pitch; }
         g.tick(STEP, input);

@@ -25,7 +25,7 @@ const errors = [];
 const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
 if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
 const browser = await chromium.launch(launch);
-const fail = async (msg) => { console.error('ÉCHEC :', msg); await browser.close(); server.kill(); process.exit(1); };
+const fail = async (msg) => { console.error('ÉCHEC :', msg); await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]); server.kill(); process.exit(1); };
 
 const watch = (page) => {
   page.on('pageerror', (e) => errors.push(e.message));
@@ -104,7 +104,7 @@ await page.waitForFunction(() => !document.getElementById('chargement'), null, {
 const lit = await app(page, () => window.__kevterra.game.lit.filter(Boolean).length);
 if (lit !== 5) await fail(`reprise : ${lit} phares au lieu de 5`);
 console.log('Reprise OK : 5 phares');
-await ctx.close();
+await Promise.race([ctx.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
 
 // ——— Mobile ———
 const mctx = await browser.newContext({ ...devices['iPhone 13'] });
@@ -121,10 +121,11 @@ await m.waitForTimeout(1500);
 const touch = await m.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache'));
 if (!touch) await fail('commandes tactiles absentes');
 await shot(m, '11_mobile_jeu');
-await mctx.close();
-
-await browser.close();
+const closeSoon = (p) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
+await closeSoon(mctx.close());
+await closeSoon(browser.close());
 server.kill();
 const real = errors.filter((e) => !/GPU stall|willReadFrequently|fonts\.g/.test(e));
 if (real.length) { console.error('Erreurs console :', real.slice(0, 10)); process.exit(1); }
 console.log('✅ Parcours navigateur complet réussi');
+process.exit(0);
