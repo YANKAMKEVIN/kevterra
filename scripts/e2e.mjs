@@ -64,7 +64,7 @@ let lastLog = 0;
 for (;;) {
   const s = await state();
   if (Date.now() - lastLog > 120000) { lastLog = Date.now(); console.log(`⏱ ${Math.round((Date.now() - t0) / 1000)} s réels, ${Math.round(s.t)} s de jeu, ${s.phase}, ${s.done} objectifs`); }
-  if ((s.st === 'fin' && s.finished) || (s.botDone && !s.ok)) break;
+  if ((s.st === 'fin' && s.finished) || (s.botDone && !s.ok) || (s.botDone && s.finished && s.lit === lastLit)) break;
   if (s.st === 'fin' && !shots.has('fin1')) {
     // Fin de l'acte I : capture puis « Continuer à bâtir », le bot enchaîne sur l'acte II.
     shots.add('fin1');
@@ -78,12 +78,12 @@ for (;;) {
     await app(page, () => {
       const a = window.__kevterra; const g = a.game;
       const l = [...g.herd.list].sort((p, q) => Math.hypot(p.x - g.body.x, p.z - g.body.z) - Math.hypot(q.x - g.body.x, q.z - g.body.z))[0];
-      a.state = 'pause';
+      if (a.state === 'jeu') a.state = 'pause';
       a.renderer.cinematic = { x: l.x + 3.2, y: l.y + 1.9, z: l.z + 3.2, yaw: Math.atan2(3.2, 3.2), pitch: -0.32 };
     });
     await page.waitForTimeout(1500);
     await shot(page, '10_lainards');
-    await app(page, () => { const a = window.__kevterra; a.renderer.cinematic = null; a.state = 'jeu'; });
+    await app(page, () => { const a = window.__kevterra; a.renderer.cinematic = null; if (a.state === 'pause') a.state = 'jeu'; });
   }
   if (s.phase === 'Chapitre X' && (s.lumi >= 1 || s.y < 11) && !shots.has('abysses')) { shots.add('abysses'); await shot(page, '11_abysses'); }
   if (s.phase?.startsWith('route vers Phare céleste') && s.y > 76 && !shots.has('ile')) { shots.add('ile'); await shot(page, '12_ile_du_ciel'); }
@@ -102,12 +102,13 @@ for (;;) {
     // Plan de coupe : orbite autour du phare fraîchement allumé.
     await app(page, (i) => {
       const a = window.__kevterra; const site = a.game.world.gen.sites[i];
-      a.state = 'pause';
+      if (a.state === 'jeu') a.state = 'pause';
       a.renderer.cinematic = { x: site.x + 18, y: site.y + 12, z: site.z + 18, yaw: Math.atan2(-(-18), -(-18)), pitch: -0.25 };
     }, s.lit - 1);
     await page.waitForTimeout(2500);
     await shot(page, `08_phare_${s.lit}`);
-    await app(page, () => { const a = window.__kevterra; a.renderer.cinematic = null; a.state = 'jeu'; });
+    // Rend la main dans l'état d'origine : l'écran de fin a pu s'ouvrir juste avant la capture.
+    await app(page, () => { const a = window.__kevterra; a.renderer.cinematic = null; if (a.state === 'pause') a.state = 'jeu'; });
   }
   await page.waitForTimeout(500);
 }
