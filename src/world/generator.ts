@@ -3,6 +3,7 @@ import { mulberry32, hash2 } from '../core/rng';
 import { Biome } from './biomes';
 import { B } from './blocks';
 import { CHUNK, CHUNK_VOL, HEIGHT, SEA, idx } from './constants';
+import { Islands, Island } from './islands';
 import { findSites, findSpawn, Site } from './sites';
 import { Terrain, Column } from './terrain';
 
@@ -13,17 +14,25 @@ const ORES: Ore[] = [
   { block: B.Fer, maxY: 34, veins: 5, size: 4 },
   { block: B.Azurite, maxY: 18, veins: 3, size: 3 },
   { block: B.Gravier, maxY: 60, veins: 3, size: 7 },
+  // Acte II (ajouté en dernier : ne décale pas le tirage des minerais existants).
+  { block: B.Abyssite, maxY: 11, veins: 4, size: 3 },
 ];
+/** Plafond des cavernes abyssales. */
+export const ABYSS_TOP = 12;
 
 export class Generator {
   readonly terrain: Terrain;
   readonly spawn: Site;
   readonly sites: Site[];
+  readonly islands: Islands;
 
   constructor(readonly seed: number) {
     this.terrain = new Terrain(seed);
     this.spawn = findSpawn(this.terrain);
     this.sites = findSites(this.terrain, this.spawn);
+    this.islands = new Islands(seed, this.terrain, this.spawn.x, this.spawn.z);
+    const sk = this.islands.site;
+    this.sites.push({ x: sk.x, y: sk.y + 1, z: sk.z });
   }
 
   generate(cx: number, cz: number): Uint8Array {
@@ -38,8 +47,10 @@ export class Generator {
       this.fillColumn(out, x, z, x0 + x, z0 + z, c);
     }
     this.carveCaves(out, x0, z0, cols);
+    this.carveAbyss(out, x0, z0, cols);
     this.placeOres(out, cx, cz);
     this.decorate(out, x0, z0);
+    for (const isl of this.islands.near(x0, z0, x0 + CHUNK, z0 + CHUNK)) this.stampIsland(out, x0, z0, isl);
     for (const s of this.sites) this.stampAltar(out, x0, z0, s);
     return out;
   }
@@ -52,7 +63,8 @@ export class Generator {
     for (let y = r < 0.5 ? 2 : 1; y <= h; y++) {
       const depth = h - y;
       let b: number = B.Pierre;
-      if (y < 12 && hash2(this.seed + y, wx, wz) < 0.5) b = B.Basalte;
+      if (y < 10) b = B.Abyssale;
+      else if (y < 12 && hash2(this.seed + y, wx, wz) < 0.5) b = B.Basalte;
       if (depth < 4) b = this.surfaceBlock(c, depth, y);
       out[idx(x, y, z)] = b;
     }
@@ -98,6 +110,51 @@ export class Generator {
     }
   }
 
+  /** Abysses : vastes cavernes sous l'altitude 12, tapissées de lumimousse. */
+  private carveAbyss(out: Uint8Array, x0: number, z0: number, cols: Column[]): void {
+    const n = this.terrain.n, n2 = this.terrain.n2;
+    for (let z = 0; z < CHUNK; z++) for (let x = 0; x < CHUNK; x++) {
+      const wx = x0 + x, wz = z0 + z;
+      if (n.noise2(wx / 130 + 50, wz / 130 - 30) < -0.1) continue;
+      const top = Math.min(ABYSS_TOP, cols[z * CHUNK + x].h - 7);
+      for (let y = 4; y <= top; y++) {
+        if (n2.noise3(wx / 38, y / 8, wz / 38) > 0.26) out[idx(x, y, z)] = B.Air;
+      }
+      const r = hash2(this.seed ^ 0x10e, wx, wz);
+      for (let y = 3; y <= top + 1; y++) {
+        const i = idx(x, y, z);
+        if (out[i] !== B.Abyssale) continue;
+        // Tapis au sol, et quelques grappes suspendues au plafond.
+        if (out[idx(x, y + 1, z)] === B.Air && r < 0.5) out[i] = B.Lumimousse;
+        else if (y > 4 && out[idx(x, y - 1, z)] === B.Air && r > 0.86) out[i] = B.Lumimousse;
+      }
+    }
+  }
+
+  /** Île du ciel : remplissage, puis un ou deux arbres (sauf sur l'île du phare). */
+  private stampIsland(out: Uint8Array, x0: number, z0: number, isl: Island): void {
+    const I = this.islands;
+    for (let z = 0; z < CHUNK; z++) for (let x = 0; x < CHUNK; x++) {
+      const col = I.column(isl, x0 + x, z0 + z);
+      if (!col) continue;
+      for (let y = col[0]; y <= col[1]; y++) out[idx(x, y, z)] = I.blockAt(x0 + x, y, z0 + z, col[1], col[0]);
+    }
+    if (isl === I.site) return;
+    const set: SetFn = (x, y, z, b, force = false) => {
+      const lx = x - x0, lz = z - z0;
+      if (lx < 0 || lx >= CHUNK || lz < 0 || lz >= CHUNK || y < 1 || y >= HEIGHT) return;
+      const i = idx(lx, y, lz);
+      if (force || out[i] === B.Air) out[i] = b;
+    };
+    const trees = 1 + Math.floor(hash2(this.seed ^ 0x7ee, isl.x, isl.z) * 2);
+    for (let k = 0; k < trees; k++) {
+      const a = hash2(this.seed + k, isl.x, isl.z) * Math.PI * 2, d = isl.r * 0.35;
+      const tx = Math.round(isl.x + Math.cos(a) * d), tz = Math.round(isl.z + Math.sin(a) * d);
+      const col = I.column(isl, tx, tz);
+      if (col) this.oak(set, tx, col[1] + 1, tz, hash2(this.seed, tx, tz));
+    }
+  }
+
   private placeOres(out: Uint8Array, cx: number, cz: number): void {
     const rnd = mulberry32((this.seed ^ Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663)) >>> 0);
     for (const o of ORES) {
@@ -106,7 +163,7 @@ export class Generator {
         for (let s = 0; s < o.size; s++) {
           if (x >= 0 && x < CHUNK && z >= 0 && z < CHUNK && y > 1 && y < HEIGHT) {
             const i = idx(x, y, z);
-            if (out[i] === B.Pierre || out[i] === B.Basalte) out[i] = o.block;
+            if (out[i] === B.Pierre || out[i] === B.Basalte || out[i] === B.Abyssale) out[i] = o.block;
           }
           const d = Math.floor(rnd() * 6);
           if (d === 0) x++; else if (d === 1) x--; else if (d === 2) y++; else if (d === 3) y--; else if (d === 4) z++; else z--;

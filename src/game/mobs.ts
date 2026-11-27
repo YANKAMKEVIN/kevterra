@@ -24,11 +24,11 @@ export function nearLight(w: World, x: number, y: number, z: number, r: number):
   return false;
 }
 
-export function trySpawn(w: World, seed: number, n: number, px: number, pz: number): Brume | null {
+export function trySpawn(w: World, seed: number, n: number, px: number, py: number, pz: number): Brume | null {
   const a = hash3(seed, n, 1, 7) * Math.PI * 2;
   const d = 14 + hash3(seed, n, 2, 9) * 10;
   const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-  const y = w.surfaceY(Math.floor(x), Math.floor(z)) + 2.5;
+  const y = w.surfaceY(Math.floor(x), Math.floor(z), py + 12) + 2.5;
   if (nearLight(w, x, y, z, 6)) return null;
   return { id: n, x, y, z, hp: 3, cooldown: 1, fade: 0, fleeing: false };
 }

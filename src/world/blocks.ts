@@ -10,6 +10,9 @@ export const enum B {
   Four = 22, TroncSaule = 23, Champignon = 24, Mousse = 25, PierreTaillee = 26, Autel = 27,
   PhareAllume = 28, Fleur = 29, HerbeHaute = 30, Buisson = 31, FeuillesSaule = 32, Cactus = 33,
   GresTaille = 34, NeigeHerbe = 35, FleurBleue = 36, Basalte = 37, Coffre = 38, DalleAutel = 39, PilierAutel = 40,
+  // Acte II
+  TerreLabouree = 41, Ble0 = 42, Ble1 = 43, Ble2 = 44, Ble3 = 45, Abyssale = 46, Abyssite = 47, Lumimousse = 48,
+  Nuagine = 49, HerbeCeleste = 50, Astrelite = 51, Laine = 52,
 }
 
 export type Shape = 'cube' | 'cross' | 'liquid' | 'none';
@@ -95,6 +98,19 @@ def(B.Basalte, 'basalte', 'Basalte', ['basalte_haut', 'basalte', 'basalte_haut']
 def(B.Coffre, 'coffre', 'Coffre', ['coffre_haut', 'coffre_cote', 'coffre_haut'], { hardness: 1.5 });
 def(B.DalleAutel, 'dalle_autel', "Dalle d'autel", 'pierre_taillee', { hardness: Infinity, drop: null });
 def(B.PilierAutel, 'pilier_autel', "Pilier d'autel", 'brique', { hardness: Infinity, drop: null });
+// ——— Acte II : jardin, abysses, îles du ciel ———
+def(B.TerreLabouree, 'terre_labouree', 'Terre labourée', ['labour', 'terre', 'terre'], { hardness: 0.7, drop: 'terre' });
+def(B.Ble0, 'ble_0', 'Pousse de blé', 'ble_0', { ...plant, drop: 'graine' });
+def(B.Ble1, 'ble_1', 'Blé en herbe', 'ble_1', { ...plant, drop: 'graine' });
+def(B.Ble2, 'ble_2', 'Blé vert', 'ble_2', { ...plant, drop: 'graine' });
+def(B.Ble3, 'ble_3', 'Blé mûr', 'ble_3', { ...plant, drop: 'ble' });
+def(B.Abyssale, 'pierre_abyssale', 'Pierre abyssale', 'abyssale', { hardness: 6, tier: 1 });
+def(B.Abyssite, 'abyssite_minerai', "Cristal d'abysse", 'abyssite', { hardness: 10, tier: 4, drop: 'abyssite', light: 9 });
+def(B.Lumimousse, 'lumimousse', 'Lumimousse', ['lumimousse', 'lumimousse_cote', 'abyssale'], { hardness: 0.8, light: 10 });
+def(B.Nuagine, 'nuagine', 'Nuagine', 'nuagine', { hardness: 0.6 });
+def(B.HerbeCeleste, 'herbe_celeste', 'Herbe céleste', ['celeste_haut', 'celeste_cote', 'nuagine'], { hardness: 0.8, drop: 'nuagine' });
+def(B.Astrelite, 'astrelite_minerai', "Veine d'astrélite", 'astrelite', { hardness: 8, tier: 3, drop: 'astrelite', light: 10 });
+def(B.Laine, 'laine', 'Laine', 'laine', { hardness: 0.5 });
 
 export const BLOCKS: readonly BlockDef[] = defs;
 export const BLOCK_COUNT = defs.length;

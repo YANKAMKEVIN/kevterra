@@ -53,12 +53,14 @@ export function pauseScreen(hooks: PauseHooks): HTMLElement {
     h('button', { class: 'btn', text: 'Sauvegarder et quitter', onclick: () => hooks.onQuit() })));
 }
 
-export function endScreen(g: Game, playSeconds: number, onContinue: () => void): HTMLElement {
+export function endScreen(g: Game, playSeconds: number, onContinue: () => void, finale = false): HTMLElement {
   const st = g.stats;
   const box = h('div', { class: 'fenetre' });
   const f = h('div', { class: 'fin' },
-    h('h2', { text: 'La Grande Aurore' }),
-    h('p', { text: 'Les cinq phares brillent à nouveau sur l’archipel. Les brumes reculent, et le monde entier est à toi pour bâtir.' }),
+    h('h2', { text: finale ? 'La Lumière d’en haut' : 'La Grande Aurore' }),
+    h('p', { text: finale
+      ? 'Le Phare céleste veille désormais sur les six terres, des abysses aux îles du ciel. Ton jardin prospère, ta harde grandit : l’archipel est entièrement à toi.'
+      : 'Les cinq phares brillent à nouveau sur l’archipel. Les brumes reculent. Mais là-haut, des îles flottent encore dans l’ombre : l’acte II commence dans ton carnet.' }),
     h('div', { class: 'stats' },
       ...[
         ['Temps de jeu', `${Math.floor(playSeconds / 3600)} h ${String(Math.floor((playSeconds % 3600) / 60)).padStart(2, '0')}`],
@@ -66,6 +68,7 @@ export function endScreen(g: Game, playSeconds: number, onContinue: () => void):
         ['Blocs cassés', String(st.casses ?? 0)],
         ['Blocs posés', String(st.poses ?? 0)],
         ['Brumes dissipées', String(st.brumes ?? 0)],
+        ...(finale ? [['Gerbes moissonnées', String(st['recolte:ble'] ?? 0)], ['Lainards nés', String(st.naissances ?? 0)]] : []),
         ['Distance', `${((st.distance ?? 0) / 1000).toFixed(1)} km`],
       ].map(([k, v]) => h('div', {}, h('b', { text: v }), k))),
     h('button', { class: 'btn or', text: 'Continuer à bâtir', onclick: onContinue }));

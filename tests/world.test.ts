@@ -51,12 +51,15 @@ describe('génération', () => {
     for (let cx = -6; cx < 6; cx++) { const c = gen.generate(cx, 4); for (let i = 0; i < c.length; i++) if (c[i] === B.Eau) { water++; expect(Math.floor(i / (CHUNK * CHUNK))).toBeLessThanOrEqual(SEA); } }
     expect(water).toBeGreaterThan(0);
   });
-  it('place cinq autels dans les bons biomes', () => {
+  it('place cinq autels dans les bons biomes, et le sixième sur une île du ciel', () => {
     for (const seed of [1, 42, 1234]) {
       const g = new Generator(seed);
-      expect(g.sites).toHaveLength(5);
+      expect(g.sites).toHaveLength(6);
       const want = [Biome.Prairie, Biome.Desert, Biome.Toundra, Biome.Marais, Biome.Montagnes];
-      g.sites.forEach((s, i) => expect(g.terrain.column(s.x, s.z).biome).toBe(want[i]));
+      g.sites.slice(0, 5).forEach((s, i) => expect(g.terrain.column(s.x, s.z).biome).toBe(want[i]));
+      const sky = g.sites[5];
+      expect(sky.y).toBeGreaterThan(70);
+      expect(g.terrain.column(sky.x, sky.z).h).toBeLessThan(sky.y - 15);
       for (const s of g.sites) {
         const w = new World(seed);
         expect(w.get(s.x, s.y + 2, s.z)).toBe(B.Autel);

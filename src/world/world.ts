@@ -80,9 +80,9 @@ export class World {
     for (const fn of this.listeners) fn(x, y, z, cx, cz);
   }
 
-  /** Hauteur du premier bloc solide en partant du haut. */
-  surfaceY(x: number, z: number): number {
-    for (let y = HEIGHT - 1; y > 0; y--) if (this.isSolid(x, y, z)) return y;
+  /** Hauteur du premier bloc solide en descendant depuis `fromY` (sous les îles du ciel si besoin). */
+  surfaceY(x: number, z: number, fromY = HEIGHT - 1): number {
+    for (let y = Math.min(HEIGHT - 1, Math.floor(fromY)); y > 0; y--) if (this.isSolid(x, y, z)) return y;
     return 0;
   }
 }

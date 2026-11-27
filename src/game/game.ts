@@ -5,12 +5,15 @@
 import { BLOCKS, B } from '../world/blocks';
 import { HEIGHT } from '../world/constants';
 import { World } from '../world/world';
+import { Herd } from './animals';
 import { Station, Recipe, craft, recipeById } from './crafting';
+import { Farm } from './farm';
+import { useAct2 } from './interact';
 import { Inventory, HOTBAR, Stack } from './inventory';
 import { item, MINING_SPEED } from './items';
 import { Brume, BRUME_SPEED, nearLight, trySpawn } from './mobs';
 import { Body, EYE_H, Hit, collides, moveBody, raycast } from './physics';
-import { PHARES, Perk } from './phares';
+import { ACTE1_PHARES, PHARES, Perk } from './phares';
 import { ALL_QUESTS, CHAPTERS, DEFIS, currentChapter, progress } from './quests';
 
 export interface Input {
@@ -44,7 +47,9 @@ export type GameEvent =
   | { t: 'eat' }
   | { t: 'chest'; key: string }
   | { t: 'dawn' }
-  | { t: 'end' };
+  | { t: 'lainard'; x: number; y: number; z: number }
+  | { t: 'end' }
+  | { t: 'finale' };
 
 export const DAY_LENGTH = 600;
 export const MAX_HEALTH = 20;
@@ -60,7 +65,7 @@ export class Game {
   selected = 0;
   stats: Record<string, number> = {};
   done = new Set<string>();
-  lit: boolean[] = [false, false, false, false, false];
+  lit: boolean[] = PHARES.map(() => false);
   time = DAY_LENGTH * 0.04;
   brumes: Brume[] = [];
   mining: { x: number; y: number; z: number; progress: number; total: number } | null = null;
@@ -69,6 +74,10 @@ export class Game {
   /** Contenu des coffres posés, par position « x,y,z ». */
   chests = new Map<string, (Stack | null)[]>();
   ended = false;
+  /** Acte II terminé (Phare céleste rallumé). */
+  finished = false;
+  readonly farm = new Farm();
+  readonly herd: Herd;
 
   private lastHurt = -100;
   private lastBlocked = false;
@@ -84,8 +93,9 @@ export class Game {
 
   constructor(readonly seed: number) {
     this.world = new World(seed);
+    this.herd = new Herd(seed);
     const s = this.world.gen.spawn;
-    this.body = { x: s.x + 0.5, y: this.world.surfaceY(s.x, s.z) + 1, z: s.z + 0.5, vx: 0, vy: 0, vz: 0, onGround: false, inWater: false, headInWater: false };
+    this.body = { x: s.x + 0.5, y: this.world.surfaceY(s.x, s.z, s.y + 3) + 1, z: s.z + 0.5, vx: 0, vy: 0, vz: 0, onGround: false, inWater: false, headInWater: false };
     this.peakY = this.body.y;
     this.wasNight = this.isNight();
   }
@@ -158,6 +168,9 @@ export class Game {
     if (input.use) this.use();
     this.updateTime();
     this.updateBrumes(dt);
+    this.farm.update(this.world, dt, this.time);
+    this.herd.spawnNear(this.world, this.body.x, this.body.y, this.body.z, this.isNight(), dt);
+    this.herd.update(this.world, dt, this.time, this.body.x, this.body.z, this.inv.slots[this.selected]?.item === 'ble');
     this.regen(dt);
     this.questTimer -= dt;
     if (this.questTimer <= 0) { this.questTimer = 0.5; this.checkQuests(); }
@@ -184,11 +197,15 @@ export class Game {
       b.vy -= 10 * dt;
       b.vy *= 1 - 2.5 * dt;
       if (input.jump) b.vy = Math.min(b.vy + 30 * dt, 3.4);
+      // Pied au fond (eau peu profonde) : on peut sauter franchement.
+      if (input.jump && b.onGround) b.vy = 7;
       // Sortie de l'eau : élan pour escalader une berge.
       if (input.jump && this.lastBlocked && len > 0.1) b.vy = Math.max(b.vy, 6.8);
     } else {
       b.vy -= 27 * dt;
       if (input.jump && b.onGround) b.vy = 8.6;
+      // Planeur (faveur du Phare céleste) : chute lente en maintenant Sauter.
+      if (input.jump && !b.onGround && b.vy < -2.2 && this.has(Perk.Planeur)) { b.vy = -2.2; this.peakY = b.y; this.stat('vol', dt); }
     }
     b.vy = Math.max(b.vy, -40);
     const wasGround = b.onGround;
@@ -211,6 +228,7 @@ export class Game {
     const fy = Math.floor(b.y);
     if (fy > (this.stats.altitude ?? 0)) this.stats.altitude = fy;
     if (fy <= 3) this.stats.profondeur = 1;
+    if (fy <= 9) this.stats.abysse = 1;
   }
 
   private mineTick(dt: number): void {
@@ -262,6 +280,8 @@ export class Game {
     w.set(x, y, z, wet ? B.Eau : B.Air);
     this.stat('casses');
     if (def.drop && this.inv.bestTier() >= def.tier) this.gain(def.drop, 1);
+    if (b === B.Ble3) this.gain('graine', 1 + ((this.stats['recolte:ble'] ?? 0) % 2));
+    if (b === B.HerbeHaute && (this.stats.herbes = (this.stats.herbes ?? 0) + 1) % 3 === 1) this.gain('graine', 1);
     this.emit({ t: 'break', x, y, z, block: b });
     const above = w.get(x, y + 1, z);
     if (BLOCKS[above].shape === 'cross') this.breakBlock(x, y + 1, z);
@@ -276,6 +296,7 @@ export class Game {
   private use(): void {
     const hit = this.target();
     if (hit && hit.block === B.Autel) { this.offer(hit); return; }
+    if (useAct2(this, hit)) return;
     if (hit && hit.block === B.Coffre) { this.emit({ t: 'chest', key: this.chest(hit.x, hit.y, hit.z).key }); return; }
     const slot = this.inv.slots[this.selected];
     if (!slot) return;
@@ -283,7 +304,7 @@ export class Game {
     if (d.kind === 'nourriture') {
       if (this.health < MAX_HEALTH) {
         this.inv.takeFromSlot(this.selected);
-        this.health = Math.min(MAX_HEALTH, this.health + 4);
+        this.health = Math.min(MAX_HEALTH, this.health + (d.soin ?? 4));
         this.stat('mange');
         this.emit({ t: 'eat' });
       }
@@ -385,7 +406,8 @@ export class Game {
     this.stats[`phare:${i}`] = 1;
     this.emit({ t: 'phare', index: i });
     this.emit({ t: 'toast', text: `${p.nom} rallumé ! ${p.faveur}`, tone: 'good' });
-    if (i === 4) { this.ended = true; this.emit({ t: 'end' }); }
+    if (i === ACTE1_PHARES - 1) { this.ended = true; this.emit({ t: 'end' }); }
+    if (i === ACTE1_PHARES) { this.finished = true; this.emit({ t: 'finale' }); }
     this.checkQuests();
     return true;
   }
@@ -422,7 +444,7 @@ export class Game {
       const d = Math.hypot(s.x - this.body.x, s.z - this.body.z);
       if (this.lit[i] && d < bd) { bd = d; best = { x: s.x + 2, y: s.y + 1, z: s.z }; }
     });
-    const y = this.world.surfaceY(best.x, best.z) + 1;
+    const y = this.world.surfaceY(best.x, best.z, best.y + 3) + 1;
     this.teleport(best.x + 0.5, y, best.z + 0.5);
     this.health = MAX_HEALTH;
     this.brumes = [];
@@ -452,7 +474,7 @@ export class Game {
     this.spawnTimer -= dt;
     if (night && this.spawnTimer <= 0 && this.brumes.length < max) {
       this.spawnTimer = this.has(Perk.Nuit) ? 22 : 13;
-      const m = trySpawn(this.world, this.seed, ++this.brumeCounter, b.x, b.z);
+      const m = trySpawn(this.world, this.seed, ++this.brumeCounter, b.x, b.y, b.z);
       if (m) this.brumes.push(m);
     }
     const cy = b.y + 1;

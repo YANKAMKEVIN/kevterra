@@ -106,6 +106,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 .chapitre { margin-bottom: 14px; }
 .chapitre h3 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; color: var(--gold); font-size: 19px; }
 .chapitre.verrou h3 { color: var(--ink-dim); }
+.acte { margin: 18px 0 10px; padding: 6px 12px; border-radius: 10px; background: linear-gradient(90deg, rgba(255, 210, 122, 0.22), transparent); font-family: var(--font-title); font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
+.acte:first-child { margin-top: 0; }
 .quete { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; }
 .quete:nth-child(odd) { background: rgba(255,255,255,0.03); }
 .quete .coche { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--ink-dim); }

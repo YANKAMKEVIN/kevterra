@@ -5,7 +5,9 @@ import { BLOCKS, B, SOLID } from '../world/blocks';
 
 export type Skill<T = boolean> = Generator<Input, T, void>;
 
-export const FILLERS = ['terre', 'pierre', 'basalte', 'gravier', 'planches'];
+export const FILLERS = ['terre', 'pierre', 'basalte', 'gravier', 'pierre_abyssale', 'nuagine', 'neige', 'sable', 'gres', 'planches'];
+
+export const fillerCount = (g: Game): number => FILLERS.reduce((n, k) => n + g.inv.count(k), 0);
 
 export function aim(g: Game, x: number, y: number, z: number, inp: Input): void {
   const dx = x - g.body.x, dy = y - (g.body.y + EYE_H), dz = z - g.body.z;
@@ -59,7 +61,14 @@ export function* walkTo(g: Game, tx: number, ty: number, tz: number, o: WalkOpts
   const tol = o.tol ?? 1.2, vtol = o.vtol ?? 1.5, maxTime = o.maxTime ?? 400;
   const t0 = g.time;
   let best = Infinity, bestT = g.time, flip = false, flipUntil = 0, groundY = Math.floor(g.body.y + 0.01);
+  let lastT = g.time, spin = 0;
   for (;;) {
+    // Garde-fou : jamais de boucle sans pas de simulation, quoi qu'il arrive.
+    if (g.time !== lastT) { lastT = g.time; spin = 0; } else if (++spin > 20) {
+      spin = 0;
+      if (typeof console !== 'undefined') console.warn('walkTo bloqué', JSON.stringify({ x: g.body.x, y: g.body.y, z: g.body.z, tx, ty, tz, below: g.world.get(Math.floor(g.body.x), Math.floor(g.body.y + 0.01) - 1, Math.floor(g.body.z)) }));
+      yield base(g);
+    }
     const b = g.body;
     const fx = Math.floor(b.x), fy = Math.floor(b.y + 0.01), fz = Math.floor(b.z);
     const dx = tx + 0.5 - b.x, dz = tz + 0.5 - b.z;
@@ -84,6 +93,10 @@ export function* walkTo(g: Game, tx: number, ty: number, tz: number, o: WalkOpts
       } else if (dy > 0) {
         if (solidBreakable(g, fx, groundY + 2, fz)) { yield* mineCell(g, fx, groundY + 2, fz); continue; }
         if (g.world.isSolid(fx, groundY + 2, fz)) { yield* escape(g, tx, tz); continue; }
+        // En eau profonde : on comble sous ses pieds pour reprendre appui.
+        if (b.inWater && !g.world.isSolid(fx, fy - 1, fz)) placeFiller(g, fx, fy - 1, fz);
+        // Laisse couler jusqu'au fond, puis saute franchement hors de l'eau.
+        if (b.inWater && g.world.isSolid(fx, fy - 1, fz)) inp.jump = b.onGround;
         if (b.onGround) inp.jump = true;
         else if (b.y > groundY + 1.05 && !g.world.isSolid(fx, groundY, fz)) placeFiller(g, fx, groundY, fz);
       }
@@ -100,11 +113,15 @@ export function* walkTo(g: Game, tx: number, ty: number, tz: number, o: WalkOpts
     if (dy >= 1 && (frontFeetSolid || hd < Math.abs(dy) + 2)) mode = 'up';
     else if (dy <= -1 && !b.inWater) mode = 'down';
     if (mode === 'flat' && frontFeetSolid && !g.world.isSolid(nx, fy + 2, nz) && !g.world.isSolid(fx, fy + 2, fz) && !g.world.isSolid(nx, fy + 1, nz)) mode = 'up';
-    const cells: [number, number, number][] =
-      mode === 'up' ? [[fx, fy + 2, fz], [nx, fy + 1, nz], [nx, fy + 2, nz], [nx, fy + 3, nz]]
-        : mode === 'down' ? [[nx, fy + 1, nz], [nx, fy, nz], [nx, fy - 1, nz]]
+    const cellsFor = (m: typeof mode): [number, number, number][] =>
+      m === 'up' ? [[fx, fy + 2, fz], [nx, fy + 1, nz], [nx, fy + 2, nz], [nx, fy + 3, nz]]
+        : m === 'down' ? [[nx, fy + 1, nz], [nx, fy, nz], [nx, fy - 1, nz]]
           : [[nx, fy + 1, nz], [nx, fy, nz]];
-    const wall = cells.some(([x, y, z]) => g.world.isSolid(x, y, z) && !solidBreakable(g, x, y, z));
+    const unbreakable = (c: [number, number, number][]) => c.some(([x, y, z]) => g.world.isSolid(x, y, z) && !solidBreakable(g, x, y, z));
+    // Sol incassable (plateforme d'autel) : on avance à plat au lieu de creuser.
+    if (mode === 'down' && unbreakable(cellsFor('down'))) mode = 'flat';
+    const cells = cellsFor(mode);
+    const wall = unbreakable(cells);
     if (wall && mode === 'up' && !g.world.isSolid(fx, fy + 2, fz)) {
       // Mur incassable : on monte en pilier sur place.
       inp.jump = b.onGround;
@@ -127,6 +144,9 @@ export function* walkTo(g: Game, tx: number, ty: number, tz: number, o: WalkOpts
       }
       continue;
     }
+    // En l'air au bord d'un vide : on attend d'avoir les pieds au sol avant d'avancer.
+    const voidAt = (x: number, z: number) => !g.world.isSolid(x, fy - 1, z) && !g.world.isSolid(x, fy - 2, z);
+    if (mode === 'flat' && !b.onGround && !b.inWater && voidAt(nx, nz) && voidAt(fx, fz) && b.vy > -6) { yield inp; continue; }
     // Pont au-dessus d'un vide profond.
     if (mode === 'flat' && !g.world.isSolid(nx, fy - 1, nz) && g.world.get(nx, fy - 1, nz) !== B.Eau &&
       !g.world.isSolid(nx, fy - 2, nz) && dy >= -1 && b.onGround) {

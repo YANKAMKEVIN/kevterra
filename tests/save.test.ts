@@ -55,7 +55,7 @@ describe('sauvegarde', () => {
     expect(r.inv.count('lingot_cuivre')).toBe(7);
     expect(r.inv.bestTier()).toBe(3);
     expect(r.done.has('bois')).toBe(true);
-    expect(r.lit).toEqual([true, false, false, false, false]);
+    expect(r.lit).toEqual([true, false, false, false, false, false]);
     expect(r.time).toBe(1234.5);
     expect(r.health).toBe(13);
     expect(r.body.x).toBe(10.5);

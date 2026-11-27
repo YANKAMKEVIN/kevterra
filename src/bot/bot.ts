@@ -10,7 +10,8 @@ import { PHARES } from '../game/phares';
 import { EYE_H } from '../game/physics';
 import { B } from '../world/blocks';
 import { CHUNK, CHUNK_VOL, HEIGHT } from '../world/constants';
-import { Skill, aim, base, freeSpotNear, mineCell, wait, walkTo } from './nav';
+import { planActe2 } from './acte2';
+import { Skill, aim, base, fillerCount, freeSpotNear, mineCell, wait, walkTo } from './nav';
 
 export interface BotLog { t: number; msg: string }
 
@@ -21,6 +22,8 @@ export class Bot {
   success = false;
   phase = '';
   private blacklist = new Set<string>();
+  /** Arrête le parcours à la Grande Aurore (acte I seul). */
+  stopAfterActe1 = false;
 
   constructor(readonly g: Game) {
     this.main = this.plan();
@@ -46,7 +49,7 @@ export class Bot {
   /** Range le sac : jette le surplus de remplissage pour ne jamais être plein. */
   private tidy(): void {
     const g = this.g;
-    const keep: Record<string, number> = { terre: 64, pierre: 128, basalte: 0, gravier: 0, essence_brume: 40, planches: 64, tronc: 16 };
+    const keep: Record<string, number> = { terre: 64, pierre: 128, basalte: 0, gravier: 0, essence_brume: 40, planches: 64, tronc: 16, pierre_abyssale: 32, nuagine: 32, neige: 32, sable: 32 };
     for (const [k, max] of Object.entries(keep)) {
       let total = 0;
       g.inv.slots.forEach((s, i) => {
@@ -100,10 +103,15 @@ export class Bot {
         if (!want[bl[i]]) continue;
         const x = c.cx * CHUNK + (i % CHUNK), z = c.cz * CHUNK + (Math.floor(i / CHUNK) % CHUNK), y = Math.floor(i / (CHUNK * CHUNK));
         const d = Math.hypot(x - g.body.x, z - g.body.z) + Math.abs(y - g.body.y) * 1.3;
-        if (d < bd && !this.blacklist.has(`${x},${y},${z}`)) { bd = d; best = [x, y, z]; }
+        if (d < bd && !this.blacklist.has(`${x},${y},${z}`) && !this.underAltar(x, y, z)) { bd = d; best = [x, y, z]; }
       }
     }
     return best;
+  }
+
+  /** Case scellée sous une plateforme d'autel (incassable) : inaccessible. */
+  private underAltar(x: number, y: number, z: number): boolean {
+    return this.g.world.gen.sites.some((s) => Math.abs(x - s.x) <= 5 && Math.abs(z - s.z) <= 5 && y <= s.y);
   }
 
   // ————— Compétences —————
@@ -205,6 +213,8 @@ export class Bot {
 
   *goSite(i: number): Skill {
     const s = this.g.world.gen.sites[i];
+    // De quoi monter en pilier et ponter en route.
+    if (fillerCount(this.g) < 40) yield* this.collect([B.Pierre], 'pierre', this.g.inv.count('pierre') + 48 - fillerCount(this.g));
     this.say(`route vers ${PHARES[i].nom}`);
     // Approche par l'extérieur de la plateforme (incassable), à la bonne hauteur, puis entrée à plat.
     for (const [ox, oz] of [[6, 0], [0, 6], [-6, 0], [0, -6]]) {
@@ -314,7 +324,10 @@ export class Bot {
       yield* this.need(yield* this.craft('flamme_aurore'), 'flamme aurore');
       yield* this.need(yield* this.lightSite(4), 'phare 4');
       this.say('Aurore atteinte');
-      return g.ended;
+      if (!g.ended || this.stopAfterActe1) return g.ended;
+      yield* this.need(yield* planActe2(this), 'acte II');
+      this.say('Lumière céleste');
+      return g.finished;
     } catch (e) {
       this.say(String(e));
       return false;
@@ -323,8 +336,9 @@ export class Bot {
 }
 
 /** Fait tourner le bot en accéléré (sans rendu). */
-export function runBot(g: Game, maxGameSeconds: number, dt = 1 / 30, onStep?: (b: Bot) => void): Bot {
+export function runBot(g: Game, maxGameSeconds: number, dt = 1 / 30, onStep?: (b: Bot) => void, acte1Only = false): Bot {
   const bot = new Bot(g);
+  bot.stopAfterActe1 = acte1Only;
   while (!bot.done && g.time < maxGameSeconds) {
     g.tick(dt, bot.next());
     g.drainEvents();

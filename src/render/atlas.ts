@@ -180,6 +180,41 @@ function paint(name: string, t: Tile): void {
       t.fill(['#ffe9a8', '#fff2c8', '#ffffff']); t.rect(0, 0, 15, 0, '#ffd27a'); t.rect(0, 15, 15, 15, '#ffd27a'); t.rect(0, 0, 0, 15, '#ffd27a'); t.rect(15, 0, 15, 15, '#ffd27a'); break;
     case 'coffre_cote': t.fill(WOOD); t.rect(0, 5, 15, 6, '#5e3f22'); t.rect(6, 4, 9, 8, '#c9b8a8'); t.rect(7, 6, 8, 7, '#3a3440'); break;
     case 'coffre_haut': t.fill(WOOD); t.rect(0, 0, 15, 0, '#5e3f22'); t.rect(0, 15, 15, 15, '#5e3f22'); break;
+    // ——— Acte II ———
+    case 'labour':
+      t.fill(['#4f3220', '#5a3a24', '#6b452c', '#74492e']);
+      for (let y = 1; y < 16; y += 4) { t.rect(0, y, 15, y, '#3a2416'); t.rect(0, y + 1, 15, y + 1, '#8a5d3b'); }
+      break;
+    case 'ble_0': case 'ble_1': case 'ble_2': case 'ble_3': {
+      t.clear();
+      const st = Number(name.slice(4));
+      const h = 4 + st * 3, stem = st === 3 ? '#c9a23a' : st === 2 ? '#8fbf3a' : '#5fa34a';
+      for (let i = 0; i < 6; i++) {
+        const x = 1 + i * 2 + (i % 2);
+        const hh = h - Math.floor(t.r(i, 5, 3) * 3);
+        for (let y = 15; y > 15 - hh; y--) t.set(x, y, hex(stem));
+        if (st >= 2) { t.rect(x, 15 - hh, x, 15 - hh + 2, st === 3 ? '#f0cf5a' : '#b5d65a'); t.set(x + 1, 16 - hh, hex(st === 3 ? '#e0b440' : '#a0c850')); }
+      }
+      break;
+    }
+    case 'abyssale': t.fill(['#1d1a2b', '#252136', '#2d2840', '#36304b']); t.speck(['#4a3f6b', '#141220'], 0.07); break;
+    case 'abyssite': t.fill(['#1d1a2b', '#252136', '#2d2840']); t.ore(['#7a2bd6', '#c26bff', '#f3d6ff'], 6); break;
+    case 'lumimousse': t.fill(['#1f5a5a', '#24706a', '#2e8a7a', '#3aa58a']); t.speck(['#9affe0', '#e0fff5'], 0.08); break;
+    case 'lumimousse_cote':
+      t.fill(['#1d1a2b', '#252136', '#2d2840']);
+      for (let x = 0; x < 16; x++) { const hh = 2 + Math.floor(t.r(x, 0, 5) * 4); for (let y = 0; y < hh; y++) t.set(x, y, hex(['#24706a', '#2e8a7a', '#3aa58a'][Math.floor(t.r(x, y, 6) * 3)])); }
+      t.speck(['#9affe0'], 0.03); break;
+    case 'nuagine': t.fill(['#d8e2f5', '#e4ecfa', '#eef3ff', '#ffffff']); t.speck(['#c4d2ee'], 0.06, 2, 2); break;
+    case 'celeste_haut': t.fill(['#6fc2b0', '#7fd0bc', '#8fdcc6', '#a4e8d4']); t.speck(['#fff6c8', '#ffffff'], 0.04); break;
+    case 'celeste_cote':
+      t.fill(['#d8e2f5', '#e4ecfa', '#eef3ff']);
+      for (let x = 0; x < 16; x++) { const hh = 3 + Math.floor(t.r(x, 0, 5) * 3); for (let y = 0; y < hh; y++) t.set(x, y, hex(['#6fc2b0', '#7fd0bc', '#8fdcc6'][Math.floor(t.r(x, y, 6) * 3)])); }
+      break;
+    case 'astrelite': t.fill(['#d8e2f5', '#e4ecfa', '#c8d4ee']); t.ore(['#d69a1a', '#ffd04a', '#fff8d0'], 6); break;
+    case 'laine':
+      t.fill(['#e8e0f0', '#efe8f6', '#f6f0fb', '#ffffff']);
+      for (let y = 0; y < 16; y += 3) for (let x = (y % 2) * 2; x < 16; x += 4) t.set(x, y, hex('#d2c6e2'));
+      break;
     default: t.fill(['#ff00ff', '#000000']);
   }
 }

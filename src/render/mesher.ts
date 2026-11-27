@@ -2,7 +2,7 @@
  * Maillage d'un tronçon : faces visibles uniquement, éclairage lissé et
  * occlusion ambiante par sommet. Fonction pure (testable, déplaçable en worker).
  */
-import { BLOCKS, B, OPAQUE, TILE_INDEX } from '../world/blocks';
+import { BLOCKS, B, EMIT, OPAQUE, TILE_INDEX } from '../world/blocks';
 import { CHUNK, HEIGHT } from '../world/constants';
 import { computeLight } from './light';
 import { PAD, RVOL, ridx } from './region';
@@ -105,6 +105,8 @@ export function meshRegion(region: Uint8Array): ChunkMesh {
       const tile = TEX[b][f === 2 ? 0 : f === 3 ? 2 : 1];
       buf.ensure(4);
       const aos: number[] = [];
+      // Un bloc lumineux éclaire sa propre face : les minerais et la lumimousse luisent dans le noir.
+      const glow = EMIT[b] ? Math.min(15, EMIT[b] + 5) : 0;
       const top = isWater && f !== 3 && at(x, y + 1, z) !== B.Eau ? 0.88 : 1;
       for (let k = 0; k < 4; k++) {
         const c = F.c[k];
@@ -125,7 +127,7 @@ export function meshRegion(region: Uint8Array): ChunkMesh {
         if (!(s1 && s2)) cr = add(nx + d1[0] + d2[0], ny + d1[1] + d2[1], nz + d1[2] + d2[2]);
         const ao = s1 && s2 ? 0 : 3 - (s1 + s2 + cr);
         aos.push(ao);
-        const sk = cnt ? sum / cnt : 0, bl = cnt ? sumB / cnt : 0;
+        const sk = cnt ? sum / cnt : 0, bl = Math.max(glow, cnt ? sumB / cnt : 0);
         const [u, v] = tileUV(tile, UVS[k][0], UVS[k][1]);
         const py = c[1] === 1 ? y + top : y;
         buf.vert(lx + c[0], py, lz + c[2], u, v, sk / 15, bl / 15, F.shade * (0.55 + 0.15 * ao));

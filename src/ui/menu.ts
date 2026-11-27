@@ -4,7 +4,7 @@ import { Game } from '../game/game';
 import { HOTBAR, SLOTS } from '../game/inventory';
 import { item } from '../game/items';
 import { PHARES } from '../game/phares';
-import { CHAPTERS, DEFIS, currentChapter, progress } from '../game/quests';
+import { ACTE1_CHAPITRES, CHAPTERS, DEFIS, currentChapter, progress } from '../game/quests';
 import { clear, h } from './dom';
 import { iconURL } from './icons';
 import { MapCache } from './map';
@@ -148,6 +148,8 @@ export class Menu {
   private renderJournal(): void {
     const ci = currentChapter(this.g.done);
     CHAPTERS.forEach((ch, i) => {
+      if (i === 0) this.body.append(h('div', { class: 'acte', text: 'Acte I — Les Cinq Phares' }));
+      if (i === ACTE1_CHAPITRES) this.body.append(h('div', { class: 'acte', text: 'Acte II — La Lumière d’en haut' }));
       const box = h('div', { class: `chapitre${i > ci ? ' verrou' : ''}` }, h('h3', { text: i > ci ? `${ch.titre} — à venir` : ch.titre }));
       if (i <= ci) for (const q of ch.quetes) {
         const done = this.g.done.has(q.id);

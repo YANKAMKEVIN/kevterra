@@ -16,7 +16,7 @@ import { Hud } from './ui/hud';
 import { initIcons } from './ui/icons';
 import { Menu, Options, Tab } from './ui/menu';
 import { endScreen, pauseScreen, setLoading, titleScreen } from './ui/screens';
-import { BLOCKS } from './world/blocks';
+import { B, BLOCKS } from './world/blocks';
 
 type State = 'titre' | 'jeu' | 'menu' | 'pause' | 'fin';
 const STEP = 1 / 60;
@@ -219,7 +219,8 @@ class App {
       // Mode bot : on simule au budget de temps CPU, indépendamment de la cadence
       // d'affichage (les machines de CI rendent parfois à 1–2 i/s en logiciel).
       if (this.bot) this.acc = Math.max(this.acc, STEP * 8 * speed);
-      const budgetEnd = now + (this.bot ? 28 : 1e9);
+      // Le rendu logiciel coûte cher : le bot garde l'essentiel de chaque image pour simuler.
+      const budgetEnd = now + (this.bot ? 90 : 1e9);
       while (this.acc >= STEP && steps < 8 * speed && performance.now() < budgetEnd) {
         const input = this.bot ? this.bot.next() : this.controls.read();
         if (this.bot) { this.controls.yaw = input.yaw; this.controls.pitch = input.pitch; }
@@ -248,7 +249,7 @@ class App {
     const r = 34;
     const x = s.x + Math.cos(this.titleAngle) * r, z = s.z + Math.sin(this.titleAngle) * r;
     // Reste au-dessus du relief (lissé pour éviter les sauts).
-    const ground = Math.max(this.game.world.surfaceY(Math.floor(x), Math.floor(z)), s.y) + 14;
+    const ground = Math.max(this.game.world.surfaceY(Math.floor(x), Math.floor(z), 64), s.y) + 14;
     this.camY = this.camY ? this.camY + (ground - this.camY) * Math.min(1, dt * 0.8) : ground;
     // Vise le point d'apparition.
     this.renderer.cinematic = { x, y: this.camY, z, yaw: Math.atan2(-(s.x - x), -(s.z - z)), pitch: -0.3 };
@@ -283,13 +284,16 @@ class App {
           this.menu.show('coffre');
           break;
         case 'dawn': this.hud.toast('L’aube se lève, les brumes se dissipent.'); break;
-        case 'end':
+        case 'lainard': this.renderer.fx.burst(e.x - 0.5, e.y + 0.6, e.z - 0.5, B.Laine); this.audio.play('bele', 0.9 + Math.random() * 0.3); break;
+        case 'end': case 'finale': {
+          const finale = e.t === 'finale';
           setTimeout(() => {
             this.controls.releasePointer();
             this.state = 'fin';
-            this.setOverlay(endScreen(this.game, this.playSeconds, () => { this.setOverlay(null); this.state = 'jeu'; }));
+            this.setOverlay(endScreen(this.game, this.playSeconds, () => { this.setOverlay(null); this.state = 'jeu'; }, finale));
           }, 4500);
           break;
+        }
       }
     }
   }

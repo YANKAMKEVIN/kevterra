@@ -1,5 +1,5 @@
 /** Sons synthétisés (aucun fichier) et musique d'ambiance générative. */
-export type Sfx = 'casse' | 'pose' | 'pas' | 'aie' | 'gain' | 'fabrique' | 'quete' | 'phare' | 'brume' | 'clic' | 'mange';
+export type Sfx = 'bele' | 'casse' | 'pose' | 'pas' | 'aie' | 'gain' | 'fabrique' | 'quete' | 'phare' | 'brume' | 'clic' | 'mange';
 
 const PENTA = [0, 2, 4, 7, 9];
 const MINOR = [0, 3, 5, 7, 10];
@@ -101,6 +101,7 @@ export class Audio {
       case 'brume': this.burst(0.5, 2400, 0.25, 4); this.tone(660, 0.4, 'sine', 0.08, b); break;
       case 'clic': this.tone(660, 0.05, 'square', 0.05, b); break;
       case 'mange': this.burst(0.1, 1200, 0.3, 2); this.burst(0.1, 900, 0.3, 2); break;
+      case 'bele': this.tone(330 * pitch, 0.32, 'sawtooth', 0.05, b); this.tone(300 * pitch, 0.3, 'sawtooth', 0.04, b, 0.14); this.tone(1320, 0.12, 'sine', 0.06, b, 0.05); break;
     }
   }
 

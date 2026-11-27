@@ -108,7 +108,7 @@ export class Hud {
       this.compassTxt.textContent = `${PHARES[t].nom} · ${Math.round(Math.hypot(dx, dz))} m`;
     } else {
       this.compass.style.transform = '';
-      this.compassTxt.textContent = 'Les cinq phares brillent';
+      this.compassTxt.textContent = 'Les six phares brillent';
     }
     const ph = g.phase;
     const hours = Math.floor(((ph * 24 + 6) % 24));

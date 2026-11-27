@@ -5,11 +5,12 @@
 import { Game } from '../game/game';
 import { SLOTS } from '../game/inventory';
 import { isItem } from '../game/items';
+import { PHARES } from '../game/phares';
 import { BLOCK_COUNT } from '../world/blocks';
 import { CHUNK_VOL } from '../world/constants';
 import { checksum, decodeEdits, encodeEdits } from './codec';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface SaveData {
   seed: number;
@@ -21,6 +22,8 @@ export interface SaveData {
   lit: boolean[];
   edits: Record<string, string>;
   chests: Record<string, ({ item: string; n: number } | null)[]>;
+  /** Semis en croissance : « x,y,z » → instant du semis (v2). */
+  crops: Record<string, number>;
   playSeconds: number;
   savedAt: number;
 }
@@ -30,7 +33,20 @@ interface Envelope { v: number; sum: string; data: string }
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
 /** Migrations : MIGRATIONS[n] transforme une sauvegarde v(n) en v(n+1). */
-export const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {};
+export const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {
+  /** v1 → v2 (acte II) : sixième phare, semis ; l'éclat d'aurore est offert si le Sommet brille déjà. */
+  1: (d) => {
+    const lit = Array.isArray(d.lit) ? [...d.lit] : [];
+    while (lit.length < 6) lit.push(false);
+    const inventory = Array.isArray(d.inventory) ? [...d.inventory] : [];
+    if (lit[4]) {
+      const free = inventory.findIndex((x) => !x);
+      if (free >= 0) inventory[free] = { item: 'eclat_aurore', n: 1 };
+      else inventory.push({ item: 'eclat_aurore', n: 1 });
+    }
+    return { ...d, lit, inventory, crops: {} };
+  },
+};
 
 export function snapshot(g: Game, playSeconds: number): SaveData {
   const edits: Record<string, string> = {};
@@ -41,6 +57,7 @@ export function snapshot(g: Game, playSeconds: number): SaveData {
     player: { x: b.x, y: b.y, z: b.z, yaw: g.yaw, pitch: g.pitch, health: g.health, selected: g.selected },
     inventory: g.inv.slots.map((s) => (s ? { item: s.item, n: s.n } : null)),
     stats: { ...g.stats }, done: [...g.done], lit: [...g.lit], edits, playSeconds, savedAt: Date.now(),
+    crops: Object.fromEntries(g.farm.crops),
     chests: Object.fromEntries([...g.chests].map(([k, v]) => [k, v.map((s) => (s ? { ...s } : null))])),
   };
 }
@@ -76,8 +93,12 @@ export function validate(raw: unknown): SaveData {
     for (const [i, b] of m) if (i < 0 || i >= CHUNK_VOL || b >= BLOCK_COUNT) throw new Error('Bloc hors limites');
     edits[k] = v;
   }
-  const lit = Array.isArray(d.lit) ? d.lit.slice(0, 5).map(Boolean) : [];
-  while (lit.length < 5) lit.push(false);
+  const lit = Array.isArray(d.lit) ? d.lit.slice(0, PHARES.length).map(Boolean) : [];
+  while (lit.length < PHARES.length) lit.push(false);
+  const crops: Record<string, number> = {};
+  for (const [k, v] of Object.entries((d.crops as object) ?? {})) {
+    if (/^-?\d+,\d+,-?\d+$/.test(k) && typeof v === 'number' && isFinite(v)) crops[k] = v;
+  }
   return {
     seed: num(d.seed, 'seed') >>> 0,
     time: Math.max(0, num(d.time, 'time')),
@@ -87,7 +108,7 @@ export function validate(raw: unknown): SaveData {
     },
     inventory, stats,
     done: Array.isArray(d.done) ? d.done.filter((x): x is string => typeof x === 'string') : [],
-    lit, edits, chests,
+    lit, edits, chests, crops,
     playSeconds: typeof d.playSeconds === 'number' ? d.playSeconds : 0,
     savedAt: typeof d.savedAt === 'number' ? d.savedAt : 0,
   };
@@ -104,6 +125,9 @@ export function restore(d: SaveData): Game {
   g.stats = { ...d.stats };
   g.done = new Set(d.done);
   g.lit = [...d.lit];
+  g.ended = g.lit[4];
+  g.finished = g.lit[5];
+  for (const [k, v] of Object.entries(d.crops)) g.farm.crops.set(k, v);
   for (const [k, v] of Object.entries(d.chests)) g.chests.set(k, v.map((s) => (s ? { ...s } : null)));
   return g;
 }

@@ -6,6 +6,7 @@ import { B } from '../world/blocks';
 import { CHUNK } from '../world/constants';
 import { buildAtlas, Atlas } from './atlas';
 import { ChunkRenderer } from './chunks';
+import { Creatures } from './creatures';
 import { Fx } from './fx';
 import { Hand } from './hand';
 import { makeMaterials, WorldUniforms } from './materials';
@@ -23,6 +24,7 @@ export class Renderer {
   readonly atlas: Atlas;
   chunks: ChunkRenderer;
   fx: Fx;
+  creatures: Creatures;
   private mats: { solid: THREE.ShaderMaterial; water: THREE.ShaderMaterial };
   private sky = new Sky();
   private uniforms: WorldUniforms;
@@ -55,21 +57,23 @@ export class Renderer {
     this.chunks = new ChunkRenderer(game.world, mats.solid, mats.water);
     this.chunks.radius = this.quality.radius;
     this.fx = new Fx(game, this.atlas);
+    this.creatures = new Creatures(game);
     this.camera.rotation.order = 'YXZ';
-    this.scene.add(this.sky.group, this.chunks.group, this.fx.group, this.camera);
+    this.scene.add(this.sky.group, this.chunks.group, this.fx.group, this.creatures.group, this.camera);
     this.hand = new Hand(this.camera);
     this.resize();
   }
 
   /** Change de monde (titre → partie) sans recréer le contexte WebGL. */
   setGame(g: Game): void {
-    this.scene.remove(this.chunks.group, this.fx.group);
+    this.scene.remove(this.chunks.group, this.fx.group, this.creatures.group);
     this.chunks.clear();
     this.game = g;
     this.chunks = new ChunkRenderer(g.world, this.mats.solid, this.mats.water);
     this.chunks.radius = this.quality.radius;
     this.fx = new Fx(g, this.atlas);
-    this.scene.add(this.chunks.group, this.fx.group);
+    this.creatures = new Creatures(g);
+    this.scene.add(this.chunks.group, this.fx.group, this.creatures.group);
   }
 
   resize(): void {
@@ -115,6 +119,7 @@ export class Renderer {
     }
     this.sky.update(cam.position, g.phase, s, time);
     this.fx.update(dt, time, s.daylight);
+    this.creatures.update(time, s.daylight);
     this.hand.update(g, dt, s.daylight, !this.cinematic);
     this.three.render(this.scene, cam);
     this.adapt(dt);

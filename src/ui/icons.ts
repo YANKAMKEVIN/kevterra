@@ -37,6 +37,10 @@ const P: Record<string, string[]> = {
   baie: ['', '', '.......s........', '......ss........', '.....hh.hh......', '....hHHhHHh.....', '....hwHhwHh.....', '....hHHhHHh.....', '.....hhhhh......', '.....hHHHh......', '.....hwHHh......', '......hhh.......'],
   essence: ['', '......hhh.......', '....hhHHHhh.....', '...hHHwwwHHh....', '...hHwwwwwHh....', '...hHHwwwHHh....', '....hhHHHhh.....', '......hHh.......', '.....h.H.h......', '....h..H..h.....', '.......h........'],
   eclat: ['', '.......h........', '......hHh.......', '.....hHwHh......', '....hHwwHHh.....', '...hHHwHHHHh....', '....hHHHHHh.....', '.....hHHHh......', '......hHh.......', '.......h........'],
+  houe: ['', '...hhhhhh.......', '..hHHHHHHh......', '..hHhhhhHs......', '...h....ss......', '........ss......', '.......ss.......', '......ss........', '.....ss.........', '....ss..........', '...ss...........', '..ss............', '..s.............'],
+  graine: ['', '', '', '.....h....h.....', '....hHh..hHh....', '....hwh..hHh....', '.....h....h.....', '..h....h.....h..', '.hHh..hHh...hHh.', '.hwh..hwh...hHh.', '..h....h.....h..', '', '.......h........', '......hHh.......', '......hwh.......', '.......h........'],
+  ble: ['.......h........', '......hHh..h....', '..h...hwh.hHh...', '.hHh..hHh.hwh...', '.hwh...h..hHh...', '.hHh..sHs..h....', '..h..s.s.s......', '...s..s.s..s....', '....s.sss.s.....', '.....sssss......', '......sss.......', '......dsd.......', '......sss.......', '.....ss.ss......', '....ss...ss.....'],
+  pain: ['', '', '', '.....hhhhhh.....', '...hhHHHHHHhh...', '..hHHwHHwHHwHh..', '.hHHHHHHHHHHHHh.', '.hHwHHwHHwHHwHh.', '.hHHHHHHHHHHHHh.', '.ddhHHHHHHHHhdd.', '..dddddddddddd..'],
   charbon: ['', '', '.....hhhh.......', '...hhHHHHhh.....', '..hHHHwHHHHh....', '..hHHHHHHHHHh...', '.hHHHHHHwHHHh...', '.hHHwHHHHHHHh...', '..hHHHHHHHHh....', '...hhHHHHhh.....', '.....hhhh.......'],
 };
 
@@ -72,6 +76,10 @@ function patternFor(key: string): [string[], string] {
   if (key === 'essence_brume') return [P.essence, ''];
   if (key.startsWith('eclat')) return [P.eclat, ''];
   if (key === 'charbon') return [P.charbon, ''];
+  if (key === 'houe') return [P.houe, '#8a5a30'];
+  if (key === 'graine') return [P.graine, ''];
+  if (key === 'ble') return [P.ble, '#c9a23a'];
+  if (key === 'pain') return [P.pain, ''];
   return [P.gemme, ''];
 }
 

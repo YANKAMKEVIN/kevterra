@@ -51,7 +51,7 @@ await shot(page, '02_debut');
 
 const state = () => app(page, () => {
   const a = window.__kevterra; const g = a.game;
-  return { t: g.time, lit: g.lit.filter(Boolean).length, done: g.done.size, ended: g.ended, night: g.isNight(), brumes: g.brumes.length,
+  return { t: g.time, lit: g.lit.filter(Boolean).length, done: g.done.size, ended: g.ended, finished: g.finished, y: g.body.y, herd: g.herd.list.length, lumi: g.inv.count('lumimousse'), night: g.isNight(), brumes: g.brumes.length,
     etabli: (g.stats['pose:etabli'] ?? 0) > 0, fourOk: (g.stats['pose:four'] ?? 0) > 0, st: a.state, phase: a.bot?.phase, botDone: a.bot?.done, ok: a.bot?.success };
 });
 const pause = (tab) => app(page, (t) => window.__kevterra.toggleMenu(t), tab);
@@ -60,9 +60,33 @@ const resume = () => app(page, () => window.__kevterra.resume());
 const shots = new Set();
 const t0 = Date.now();
 let lastLit = 0;
+let lastLog = 0;
 for (;;) {
   const s = await state();
-  if (s.st === 'fin' || (s.botDone && !s.ok)) break;
+  if (Date.now() - lastLog > 120000) { lastLog = Date.now(); console.log(`⏱ ${Math.round((Date.now() - t0) / 1000)} s réels, ${Math.round(s.t)} s de jeu, ${s.phase}, ${s.done} objectifs`); }
+  if ((s.st === 'fin' && s.finished) || (s.botDone && !s.ok)) break;
+  if (s.st === 'fin' && !shots.has('fin1')) {
+    // Fin de l'acte I : capture puis « Continuer à bâtir », le bot enchaîne sur l'acte II.
+    shots.add('fin1');
+    await page.waitForSelector('#fin');
+    await shot(page, '09_fin_acte1');
+    await page.click('#fin .btn.or');
+  }
+  if (s.phase === 'Chapitre IX' && s.herd >= 2 && !shots.has('lainards')) {
+    shots.add('lainards');
+    // Plan rapproché sur le lainard le plus proche du joueur.
+    await app(page, () => {
+      const a = window.__kevterra; const g = a.game;
+      const l = [...g.herd.list].sort((p, q) => Math.hypot(p.x - g.body.x, p.z - g.body.z) - Math.hypot(q.x - g.body.x, q.z - g.body.z))[0];
+      a.state = 'pause';
+      a.renderer.cinematic = { x: l.x + 3.2, y: l.y + 1.9, z: l.z + 3.2, yaw: Math.atan2(3.2, 3.2), pitch: -0.32 };
+    });
+    await page.waitForTimeout(1500);
+    await shot(page, '10_lainards');
+    await app(page, () => { const a = window.__kevterra; a.renderer.cinematic = null; a.state = 'jeu'; });
+  }
+  if (s.phase === 'Chapitre X' && (s.lumi >= 1 || s.y < 11) && !shots.has('abysses')) { shots.add('abysses'); await shot(page, '11_abysses'); }
+  if (s.phase?.startsWith('route vers Phare céleste') && s.y > 76 && !shots.has('ile')) { shots.add('ile'); await shot(page, '12_ile_du_ciel'); }
   if (Date.now() - t0 > 25 * 60 * 1000) await fail('délai dépassé ' + JSON.stringify(s));
   if (s.fourOk && !shots.has('menus')) {
     shots.add('menus');
@@ -89,11 +113,11 @@ for (;;) {
 }
 const fin = await state();
 console.log('Fin du bot :', JSON.stringify(fin));
-if (!fin.ended || fin.lit !== 5) await fail('le bot n’a pas terminé l’histoire');
+if (!fin.finished || fin.lit !== 6) await fail('le bot n’a pas terminé les deux actes');
 await page.waitForSelector('#fin');
-await shot(page, '09_fin');
+await shot(page, '13_finale');
 const quests = await app(page, () => window.__kevterra.game.done.size);
-if (quests < 39) await fail(`objectifs incomplets : ${quests}`);
+if (quests < 55) await fail(`objectifs incomplets : ${quests}`);
 await app(page, () => window.__kevterra.save());
 
 // ——— Reprise de sauvegarde ———
@@ -102,8 +126,8 @@ await page.waitForSelector('#b-continuer');
 await page.click('#b-continuer');
 await page.waitForFunction(() => !document.getElementById('chargement'), null, { timeout: 60000 });
 const lit = await app(page, () => window.__kevterra.game.lit.filter(Boolean).length);
-if (lit !== 5) await fail(`reprise : ${lit} phares au lieu de 5`);
-console.log('Reprise OK : 5 phares');
+if (lit !== 6) await fail(`reprise : ${lit} phares au lieu de 6`);
+console.log('Reprise OK : 6 phares');
 await Promise.race([ctx.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
 
 // ——— Mobile ———
@@ -113,14 +137,14 @@ watch(m);
 await m.goto(BASE);
 await m.waitForSelector('#titre');
 await m.waitForTimeout(2500);
-await shot(m, '10_mobile_titre');
+await shot(m, '14_mobile_titre');
 await m.fill('.graine input', SEED);
 await m.click('#b-nouveau');
 await m.waitForFunction(() => !document.getElementById('chargement'), null, { timeout: 60000 });
 await m.waitForTimeout(1500);
 const touch = await m.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache'));
 if (!touch) await fail('commandes tactiles absentes');
-await shot(m, '11_mobile_jeu');
+await shot(m, '15_mobile_jeu');
 const closeSoon = (p) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
 await closeSoon(mctx.close());
 await closeSoon(browser.close());

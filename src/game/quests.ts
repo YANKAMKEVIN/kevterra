@@ -87,7 +87,47 @@ export const CHAPTERS: readonly Chapter[] = [
       q('phare4', 'Rallumer le Phare du Sommet', 'phare:4', 1, 'Le dernier phare, au plus haut sommet.'),
     ],
   },
+  // ——— Acte II : la Lumière d'en haut ———
+  {
+    titre: 'VIII. Le Jardin',
+    quetes: [
+      q('houe', 'Fabriquer une houe', 'fabrique:houe', 1, '2 lingots de fer + 2 bâtons, à l’établi.'),
+      q('graines', 'Récolter 6 graines de blé', 'recolte:graine', 6, 'Fauche l’herbe haute : une touffe sur trois en cache.'),
+      q('labour', 'Labourer 8 terres', 'laboure', 8, 'Houe en main, utilise-la sur de l’herbe ou de la terre.'),
+      q('semis', 'Semer 8 graines', 'seme', 8, 'Graines en main, utilise-les sur la terre labourée.'),
+      q('moisson', 'Moissonner 16 gerbes de blé', 'recolte:ble', 16, 'Le blé mûrit en trois minutes : il devient doré.'),
+      q('pain', 'Cuire 4 pains', 'fabrique:pain', 4, 'Au four : 3 gerbes de blé. Le pain rend 5 cœurs.'),
+    ],
+  },
+  {
+    titre: 'IX. Les Lainards',
+    quetes: [
+      q('nourrir', 'Nourrir 4 lainards', 'nourrit', 4, 'Ils paissent en prairie le jour. Tiens du blé : ils te suivent.'),
+      q('laine', 'Recueillir 6 laines', 'recolte:laine', 6, 'Un lainard repu laisse une touffe de laine.'),
+      q('naissance', 'Voir naître un petit lainard', 'naissances', 1, 'Nourris deux lainards adultes proches l’un de l’autre.'),
+    ],
+  },
+  {
+    titre: 'X. Les Abysses',
+    quetes: [
+      q('abysse', 'Descendre aux abysses (altitude 9)', 'abysse', 1, 'Sous la pierre, de vastes cavernes violettes.'),
+      q('lumimousse', 'Récolter 4 lumimousses', 'recolte:lumimousse', 4, 'Le tapis lumineux du sol des abysses.'),
+      q('abyssite', "Extraire 6 cristaux d'abysse", 'recolte:abyssite', 6, 'Pioche d’azurite requise. Ils luisent de violet.'),
+    ],
+  },
+  {
+    titre: 'XI. Les Îles du ciel',
+    quetes: [
+      q('altitude80', 'Atteindre l’altitude 80', 'altitude', 80, 'Empile des blocs sous tes pieds pour monter vers les îles.'),
+      q('astrelite', 'Extraire 8 astrélites', 'recolte:astrelite', 8, 'Veines dorées au cœur des îles flottantes.'),
+      q('flamme_celeste', 'Façonner la Flamme céleste', 'fabrique:flamme_celeste', 1, "Éclat d'aurore, 4 cristaux d'abysse, 6 astrélites, 4 pains, 4 laines."),
+      q('phare5', 'Rallumer le Phare céleste', 'phare:5', 1, 'Sur la grande île que vise la boussole.'),
+    ],
+  },
 ];
+
+/** Nombre de chapitres de l'acte I (la Grande Aurore clôt le chapitre VII). */
+export const ACTE1_CHAPITRES = 7;
 
 /** Défis libres (durée de vie après l'histoire). */
 export const DEFIS: readonly Quest[] = [
@@ -101,6 +141,10 @@ export const DEFIS: readonly Quest[] = [
   q('nuits_10', 'Insomniaque : traverser 10 nuits', 'nuits', 10, ''),
   q('azur_64', 'Collectionneur : 64 azurites extraites', 'recolte:azurite', 64, ''),
   q('lanternes_50', 'Allumeur de réverbères : 50 lanternes posées', 'pose:lanterne', 50, ''),
+  q('fermier', 'Fermier : moissonner 100 gerbes', 'recolte:ble', 100, ''),
+  q('berger', 'Berger : 10 naissances de lainards', 'naissances', 10, ''),
+  q('astronome', 'Astronome : 32 astrélites extraites', 'recolte:astrelite', 32, ''),
+  q('planeur', 'Planeur : une minute de vol plané', 'vol', 60, ''),
 ];
 
 export const ALL_QUESTS: readonly Quest[] = CHAPTERS.flatMap((c) => c.quetes);

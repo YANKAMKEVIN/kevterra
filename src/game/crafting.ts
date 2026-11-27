@@ -37,6 +37,9 @@ export const RECIPES: readonly Recipe[] = [
   R('flamme_ocre', 1, { gres_taille: 8, lingot_fer: 4, cactus: 2 }, 'etabli'),
   R('flamme_givre', 1, { glace: 8, lingot_fer: 2, fleur_bleue: 3, lanterne: 2 }, 'etabli'),
   R('flamme_emeraude', 1, { champignon: 6, azurite: 2, essence_brume: 4 }, 'etabli'),
+  R('houe', 1, { lingot_fer: 2, baton: 2 }, 'etabli'),
+  R('pain', 1, { ble: 3 }, 'four'),
+  R('flamme_celeste', 1, { eclat_aurore: 1, abyssite: 4, astrelite: 6, pain: 4, laine: 4 }, 'etabli'),
   R('flamme_aurore', 1, { eclat_vert: 1, eclat_ocre: 1, eclat_givre: 1, eclat_emeraude: 1, azurite: 6, essence_brume: 6 }, 'etabli'),
 ];
 
