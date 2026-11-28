@@ -137,6 +137,7 @@ const m = await mctx.newPage();
 watch(m);
 await m.goto(BASE);
 await m.waitForSelector('#titre');
+await m.waitForFunction(() => !document.getElementById('chargement'), null, { timeout: 60000 });
 await m.waitForTimeout(2500);
 await shot(m, '14_mobile_titre');
 await m.fill('.graine input', SEED);
