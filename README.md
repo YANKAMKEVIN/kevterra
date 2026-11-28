@@ -41,11 +41,15 @@ L'archipel s'est éteint : les cinq phares qui repoussaient les brumes ne brille
 ```bash
 npm ci
 npm run dev          # serveur de développement
-npm run ci           # types + lint + tests + build (identique à la CI)
-npm run build && npm run smoke # fumée navigateur (~1 min) : WebGL, marche, onglet caché, mobile, sans stockage
+npm run ci           # types + lint + taille + tests + build (identique à la CI)
+npm run build && npm run smoke # fumée navigateur (~1 min) : WebGL, worker de maillage, chargement, marche, onglet caché, mobile, sans stockage
+npm run build && npm run perf  # mesure de performance (génération, temps JS par image, images sur 5 s) → perf.json
+npm run check:sizes  # garde de taille : aucun fichier de code au-delà de 400 lignes
 npm run build && npm run e2e   # parcours complet dans Chromium + captures dans captures-e2e/
 npm run build:single # version un seul fichier HTML (dist-single/index.html)
 ```
+
+Les scripts navigateur (fumée, perf, parcours) acceptent `PORT=…` pour choisir le port du serveur de prévisualisation. Dans la version un seul fichier ouverte en local, le worker de maillage peut être refusé par le navigateur : le jeu bascule alors sur le fil principal.
 
 ### Architecture
 
@@ -55,28 +59,31 @@ src/
   world/    registre des blocs, terrain et biomes, abysses, îles du ciel, génération des tronçons, sites des phares, monde
   game/     simulation pure (physique, minage, artisanat, objectifs, brumes, phares, jardin, lainards) — sans DOM
   save/     sauvegarde versionnée : enveloppe + somme de contrôle, copie de secours, migrations, validation
-  render/   Three.js : maillage avec lumière/AO (fonction pure), atlas procédural, ciel, effets, qualité adaptative
+  render/   Three.js : maillage avec lumière/AO (fonction pure, exécutée dans des Web Workers), atlas procédural, ciel, effets, qualité adaptative
   ui/       HUD, sac/artisanat/carnet/carte/options, écrans
   input/    clavier, souris, tactile
   audio/    synthèse des sons et de la musique
-  bot/      joueur automatique qui termine l'histoire en n'utilisant que l'API du jeu
+  bot/      joueur automatique qui termine l'histoire en n'utilisant que l'API du jeu (acte I, acte II, navigation)
+  app/      liaison navigateur : stockage et options, évènements du jeu → sons, effets, écrans
 ```
 
 La simulation (`src/game`) ne dépend ni du DOM ni de Three.js : les tests, le bot et le navigateur exécutent exactement le même code.
 
 ### Qualité
 
-- TypeScript strict, ESLint (fichiers limités à 600 lignes ; aucun ne dépasse 400).
-- 183 tests Vitest : génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
-- Fumée navigateur (`scripts/smoke.mjs`) : contexte WebGL actif et image non vide, marche au clavier, onglet caché (boucle figée + sauvegarde), aucun remaillage à l'arrêt, résolution plafonnée sur iPhone, démarrage sans localStorage, zéro erreur console.
+- TypeScript strict, ESLint ; garde de taille bloquante en CI (400 lignes par fichier, `scripts/check-sizes.mjs`).
+- 196 tests Vitest : maillage en worker identique octet pour octet au maillage d'origine (empreintes figées sur 4 graines, workers simulés avec transfert, panne de worker), génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
+- Fumée navigateur (`scripts/smoke.mjs`) : contexte WebGL actif et image non vide, maillage dans un vrai Web Worker comparé au fil principal, écran de chargement qui avance puis disparaît, marche au clavier, onglet caché (boucle figée + sauvegarde), aucun remaillage à l'arrêt, résolution plafonnée sur iPhone, démarrage sans localStorage, zéro erreur console.
 - Parcours navigateur (`scripts/e2e.mjs`) : le bot termine les deux actes dans Chromium, puis on vérifie la reprise de sauvegarde et l'interface mobile tactile.
-- CI GitHub Actions bloquante (types, lint, tests, build → fumée → parcours navigateur) puis déploiement GitHub Pages.
+- Mesure de performance (`scripts/perf.mjs`) : génération initiale, temps JS par image, images sur 5 s de marche, avec des seuils larges qui bloquent une régression grossière.
+- CI GitHub Actions bloquante (types, lint, taille, tests, build → fumée + performance → parcours navigateur) puis déploiement GitHub Pages.
 
 ### Performances mobiles
 
 - Distance de vue réduite sur mobile (4 tronçons contre 6), devicePixelRatio plafonné (1,5 sur mobile, 2 sur ordinateur), aucun antialiasing ni `preserveDrawingBuffer` en jeu.
 - Qualité adaptative (`src/render/quality.ts`) : moyenne glissante sans allocation, pics ignorés ; baisse la résolution puis la distance si l'image ralentit, et remonte avec hystérésis jusqu'au choix du joueur quand elle redevient fluide.
-- Maillage limité par un budget en millisecondes par image ; à l'arrêt, plus aucun travail ni allocation : seuls les tronçons touchés par un bloc modifié sont remaillés (une fois par image, dédoublonnés).
+- Maillage des tronçons dans un ou deux Web Workers (régions transférées sans copie et recyclées), repli automatique sur le fil principal si les workers sont indisponibles ; un bloc posé ou cassé est remaillé immédiatement sur le fil principal.
+- Travail du fil principal limité par un budget en millisecondes par image ; à l'arrêt, plus aucun travail ni allocation : seuls les tronçons touchés par un bloc modifié sont remaillés (une fois par image, dédoublonnés).
 - Déchargement des tronçons lointains.
 - Onglet caché : boucle figée, son suspendu, sauvegarde immédiate, horloge réinitialisée au retour.
 
