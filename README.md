@@ -42,6 +42,7 @@ L'archipel s'est éteint : les cinq phares qui repoussaient les brumes ne brille
 npm ci
 npm run dev          # serveur de développement
 npm run ci           # types + lint + tests + build (identique à la CI)
+npm run build && npm run smoke # fumée navigateur (~1 min) : WebGL, marche, onglet caché, mobile, sans stockage
 npm run build && npm run e2e   # parcours complet dans Chromium + captures dans captures-e2e/
 npm run build:single # version un seul fichier HTML (dist-single/index.html)
 ```
@@ -65,14 +66,19 @@ La simulation (`src/game`) ne dépend ni du DOM ni de Three.js : les tests, le b
 
 ### Qualité
 
-- TypeScript strict, ESLint (fichiers limités à 600 lignes).
-- 74 tests Vitest : génération (abysses, îles), physique, minage, artisanat, jardin, lainards, objectifs, brumes, sauvegarde (corruption, secours, migration v1 → v2, version future), maillage et lumière, et **3 parcours complets des deux actes** par le bot sur 3 graines.
+- TypeScript strict, ESLint (fichiers limités à 600 lignes ; aucun ne dépasse 400).
+- 183 tests Vitest : génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
+- Fumée navigateur (`scripts/smoke.mjs`) : contexte WebGL actif et image non vide, marche au clavier, onglet caché (boucle figée + sauvegarde), aucun remaillage à l'arrêt, résolution plafonnée sur iPhone, démarrage sans localStorage, zéro erreur console.
 - Parcours navigateur (`scripts/e2e.mjs`) : le bot termine les deux actes dans Chromium, puis on vérifie la reprise de sauvegarde et l'interface mobile tactile.
-- CI GitHub Actions bloquante (types, lint, tests, build, parcours navigateur) puis déploiement GitHub Pages.
+- CI GitHub Actions bloquante (types, lint, tests, build → fumée → parcours navigateur) puis déploiement GitHub Pages.
 
 ### Performances mobiles
 
-Distance de vue réduite sur mobile, maillage limité par un budget en millisecondes par image, déchargement des tronçons lointains, résolution et distance abaissées automatiquement si l'image ralentit, aucun antialiasing sur mobile.
+- Distance de vue réduite sur mobile (4 tronçons contre 6), devicePixelRatio plafonné (1,5 sur mobile, 2 sur ordinateur), aucun antialiasing ni `preserveDrawingBuffer` en jeu.
+- Qualité adaptative (`src/render/quality.ts`) : moyenne glissante sans allocation, pics ignorés ; baisse la résolution puis la distance si l'image ralentit, et remonte avec hystérésis jusqu'au choix du joueur quand elle redevient fluide.
+- Maillage limité par un budget en millisecondes par image ; à l'arrêt, plus aucun travail ni allocation : seuls les tronçons touchés par un bloc modifié sont remaillés (une fois par image, dédoublonnés).
+- Déchargement des tronçons lointains.
+- Onglet caché : boucle figée, son suspendu, sauvegarde immédiate, horloge réinitialisée au retour.
 
 ### Sauvegarde
 

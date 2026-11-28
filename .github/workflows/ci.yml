@@ -25,9 +25,25 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  fumee:
+    name: Fumée navigateur (WebGL, mobile, onglet caché, sans stockage)
+    needs: verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run smoke
+
   parcours:
     name: Parcours complet dans le navigateur
-    needs: verifier
+    needs: fumee
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -48,7 +64,7 @@ jobs:
 
   deployer:
     name: Publier sur GitHub Pages
-    needs: [verifier, parcours]
+    needs: [verifier, fumee, parcours]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

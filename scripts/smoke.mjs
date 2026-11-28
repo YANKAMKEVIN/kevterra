@@ -1,0 +1,147 @@
+/**
+ * Test de fumée navigateur (rapide, ~1 min) : le canvas WebGL démarre sans erreur console,
+ * l'image n'est pas vide, on peut lancer une partie et marcher, l'onglet caché fige la boucle
+ * et sauvegarde, le mobile plafonne la résolution, et le jeu démarre même sans localStorage.
+ * Usage : npm run build && npm run smoke
+ */
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require('playwright'); } catch { pw = require('@playwright/test'); }
+const { chromium, devices } = pw;
+
+const PORT = 4181;
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(String(PORT)) && r()));
+const BASE = `http://localhost:${PORT}/`;
+
+const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
+const browser = await chromium.launch(launch);
+const errors = [];
+let failed = 0;
+const done = async (code) => {
+  await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
+  server.kill();
+  process.exit(code);
+};
+const check = (ok, msg) => { console.log(ok ? '  ✔' : '  ✘', msg); if (!ok) failed++; };
+const watch = (page, label) => {
+  page.on('pageerror', (e) => errors.push(`[${label}] ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${label}] ${m.text()}`); });
+};
+const ready = (page) => page.waitForFunction(() => window.__kevterra && !document.getElementById('chargement'), null, { timeout: 60000 });
+/** Partie en cours et monde généré (le chargement d'une nouvelle partie n'a pas d'écran dédié). */
+const playing = (page) => page.waitForFunction(() => window.__kevterra?.state === 'jeu' && !window.__kevterra.loading, null, { timeout: 60000 });
+const step = async (name, fn) => {
+  console.log(name);
+  try { await fn(); } catch (e) { check(false, `${name} : ${e.message}`); }
+};
+
+await step('Bureau : démarrage WebGL', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  watch(page, 'bureau');
+  await page.goto(`${BASE}?capture=1`);
+  await page.waitForSelector('#titre');
+  await ready(page);
+  await page.waitForTimeout(1500);
+  const gl = await page.evaluate(() => {
+    const r = window.__kevterra.renderer;
+    const ctx = r.three.getContext();
+    return { webgl2: typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext, lost: ctx.isContextLost(), w: r.canvas.width, h: r.canvas.height };
+  });
+  check(!gl.lost && gl.w > 0 && gl.h > 0, `contexte WebGL actif (${gl.w}×${gl.h}, webgl2=${gl.webgl2})`);
+  // L'image du titre n'est pas uniforme (le monde est bien dessiné).
+  const spread = await page.evaluate(() => {
+    const src = window.__kevterra.renderer.canvas;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 36;
+    const g = c.getContext('2d'); g.drawImage(src, 0, 0, 64, 36);
+    const d = g.getImageData(0, 0, 64, 36).data;
+    let min = 765, max = 0;
+    for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v < min) min = v; if (v > max) max = v; }
+    return max - min;
+  });
+  check(spread > 40, `l’image n’est pas vide (écart de luminance ${spread})`);
+
+  await page.fill('.graine input', 'fumee');
+  await page.click('#b-nouveau');
+  await playing(page);
+  const st = await page.evaluate(() => window.__kevterra.state);
+  check(st === 'jeu', `nouvelle partie lancée (état ${st})`);
+
+  // Marcher : touches réelles ; on essaie les quatre directions (le départ peut faire face à un arbre).
+  const d0 = await page.evaluate(() => window.__kevterra.game.stats.distance ?? 0);
+  for (let k = 0; k < 4; k++) {
+    await page.evaluate((yaw) => { window.__kevterra.controls.yaw = yaw; }, k * Math.PI / 2);
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('KeyW');
+  }
+  const d1 = await page.evaluate(() => window.__kevterra.game.stats.distance ?? 0);
+  check(d1 - d0 > 0.5, `le joueur avance avec Z/W (${(d1 - d0).toFixed(1)} m)`);
+
+  // Onglet caché : la simulation est figée et la partie est sauvegardée.
+  await page.evaluate(() => localStorage.removeItem('kevterra.monde'));
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const t1 = await page.evaluate(() => window.__kevterra.game.time);
+  await page.waitForTimeout(800);
+  const t2 = await page.evaluate(() => window.__kevterra.game.time);
+  check(t1 === t2, `onglet caché : le temps de jeu est figé (${t1.toFixed(2)} → ${t2.toFixed(2)})`);
+  const saved = await page.evaluate(() => !!localStorage.getItem('kevterra.monde'));
+  check(saved, 'onglet caché : la partie est sauvegardée');
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(800);
+  const t3 = await page.evaluate(() => window.__kevterra.game.time);
+  check(t3 > t2 && t3 - t2 < 5, `retour au premier plan : le temps repart sans saut (${(t3 - t2).toFixed(2)} s)`);
+
+  // Remaillage au repos : immobile, plus aucun tronçon n'est reconstruit.
+  await page.waitForTimeout(1500);
+  const m1 = await page.evaluate(() => window.__kevterra.renderer.chunks.meshedCount);
+  await page.waitForTimeout(1500);
+  const m2 = await page.evaluate(() => window.__kevterra.renderer.chunks.meshedCount);
+  check(m1 === m2, `immobile : aucun remaillage (${m1} → ${m2})`);
+  await ctx.close();
+});
+
+await step('Mobile (iPhone 13, DPR 3)', async () => {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  watch(page, 'mobile');
+  await page.goto(BASE);
+  await page.waitForSelector('#titre');
+  await ready(page);
+  const q = await page.evaluate(() => ({ ...window.__kevterra.renderer.quality, max: window.__kevterra.renderer.maxRadius }));
+  check(q.pixelRatio <= 1.5, `résolution plafonnée (pixelRatio ${q.pixelRatio} pour un écran DPR 3)`);
+  check(q.max <= 4, `distance de vue réduite (${q.max} tronçons)`);
+  await page.fill('.graine input', 'fumee');
+  await page.click('#b-nouveau');
+  await playing(page);
+  const touch = await page.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache'));
+  check(touch, 'commandes tactiles affichées');
+  await ctx.close();
+});
+
+await step('Sans localStorage (navigation privée stricte)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  await ctx.addInitScript(() => {
+    for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new DOMException('refusé', 'SecurityError'); };
+  });
+  const page = await ctx.newPage();
+  watch(page, 'sans-stockage');
+  await page.goto(BASE);
+  await page.waitForSelector('#titre');
+  await ready(page);
+  await page.click('#b-nouveau');
+  await playing(page);
+  const st = await page.evaluate(() => { window.__kevterra.save(); return window.__kevterra.state; });
+  check(st === 'jeu', 'la partie se lance et la sauvegarde ne plante pas');
+  await ctx.close();
+});
+
+const real = errors.filter((e) => !/GPU stall|willReadFrequently|fonts\.g/.test(e));
+check(real.length === 0, `aucune erreur console${real.length ? ' : ' + real.slice(0, 5).join(' | ') : ''}`);
+console.log(failed ? `❌ ${failed} vérification(s) en échec` : '✅ Fumée navigateur réussie');
+await done(failed ? 1 : 0);
