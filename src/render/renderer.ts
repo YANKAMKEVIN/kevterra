@@ -10,9 +10,12 @@ import { Creatures } from './creatures';
 import { Fx } from './fx';
 import { Hand } from './hand';
 import { makeMaterials, WorldUniforms } from './materials';
+import { Mesher, compareWithMain, createMesher } from './meshService';
+import { extractRegion } from './region';
+import { Quality, QualityGovernor, initialQuality } from './quality';
 import { Sky, skyColors } from './sky';
 
-export interface Quality { radius: number; pixelRatio: number; budgetMs: number }
+export type { Quality } from './quality';
 
 export const isMobile = (): boolean =>
   typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)));
@@ -31,19 +34,23 @@ export class Renderer {
   quality: Quality;
   /** Caméra pilotée de l'extérieur (écran titre). */
   cinematic: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
-  private frameTimes: number[] = [];
-  private adaptTimer = 0;
+  readonly governor: QualityGovernor;
   shake = 0;
   private hand: Hand;
+  /** Fil(s) de maillage, gardés d'un monde à l'autre. */
+  readonly mesher: Mesher = createMesher();
 
-  constructor(readonly canvas: HTMLCanvasElement, public game: Game, radius?: number) {
+  /**
+   * @param preserveDrawingBuffer garde l'image après affichage (captures du parcours e2e) ;
+   * désactivé en jeu normal, car il coûte cher sur les GPU mobiles.
+   */
+  constructor(readonly canvas: HTMLCanvasElement, public game: Game, radius?: number, preserveDrawingBuffer = false) {
     const mobile = isMobile();
-    this.quality = {
-      radius: radius ?? (mobile ? 4 : 6),
-      pixelRatio: Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2),
-      budgetMs: mobile ? 5 : 8,
-    };
-    this.three = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    this.quality = initialQuality(mobile, window.devicePixelRatio, radius);
+    this.governor = new QualityGovernor(this.quality, {
+      maxPixelRatio: this.quality.pixelRatio, minPixelRatio: 0.6, maxRadius: this.quality.radius, minRadius: 3,
+    });
+    this.three = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance', preserveDrawingBuffer });
     this.three.setPixelRatio(this.quality.pixelRatio);
     this.atlas = buildAtlas();
     const tex = new THREE.CanvasTexture(this.atlas.canvas);
@@ -54,7 +61,7 @@ export class Renderer {
     const mats = makeMaterials(tex);
     this.uniforms = mats.uniforms;
     this.mats = mats;
-    this.chunks = new ChunkRenderer(game.world, mats.solid, mats.water);
+    this.chunks = new ChunkRenderer(game.world, mats.solid, mats.water, this.mesher);
     this.chunks.radius = this.quality.radius;
     this.fx = new Fx(game, this.atlas);
     this.creatures = new Creatures(game);
@@ -69,7 +76,7 @@ export class Renderer {
     this.scene.remove(this.chunks.group, this.fx.group, this.creatures.group);
     this.chunks.clear();
     this.game = g;
-    this.chunks = new ChunkRenderer(g.world, this.mats.solid, this.mats.water);
+    this.chunks = new ChunkRenderer(g.world, this.mats.solid, this.mats.water, this.mesher);
     this.chunks.radius = this.quality.radius;
     this.fx = new Fx(g, this.atlas);
     this.creatures = new Creatures(g);
@@ -83,10 +90,14 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Distance de vue choisie par le joueur : devient aussi le plafond de la qualité adaptative. */
   setRadius(r: number): void {
-    this.quality.radius = r;
+    this.governor.setMaxRadius(r);
     this.chunks.radius = r;
   }
+
+  /** Distance de vue choisie par le joueur (la valeur courante peut être plus basse si l'image ralentit). */
+  get maxRadius(): number { return this.governor.limits.maxRadius; }
 
   /** Nombre de tronçons encore à construire. */
   frame(dt: number, time: number): number {
@@ -126,19 +137,21 @@ export class Renderer {
     return pending;
   }
 
-  /** Qualité adaptative : baisse la résolution si les images ralentissent. */
+  /** Auto-contrôle (fumée navigateur) : maillage du worker identique au fil principal autour du joueur. */
+  checkMeshing(n = 6): Promise<number> {
+    const w = this.game.world;
+    const cx = Math.floor(this.camera.position.x / CHUNK), cz = Math.floor(this.camera.position.z / CHUNK);
+    const regions: Uint8Array[] = [];
+    for (let i = 0; i < n; i++) regions.push(extractRegion(w, cx + (i % 3) - 1, cz + Math.floor(i / 3) - 1));
+    return compareWithMain(this.mesher, regions);
+  }
+
+  /** Qualité adaptative : résolution et distance suivent la fluidité mesurée. */
   private adapt(dt: number): void {
-    this.frameTimes.push(dt);
-    if (this.frameTimes.length > 90) this.frameTimes.shift();
-    this.adaptTimer += dt;
-    if (this.adaptTimer < 3 || this.frameTimes.length < 60) return;
-    this.adaptTimer = 0;
-    const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
-    const q = this.quality;
-    if (avg > 1 / 40 && q.pixelRatio > 0.6) {
-      q.pixelRatio = Math.max(0.6, q.pixelRatio - 0.2);
-      this.three.setPixelRatio(q.pixelRatio);
+    const change = this.governor.sample(dt);
+    if (change === 'pixelRatio') {
+      this.three.setPixelRatio(this.quality.pixelRatio);
       this.resize();
-    } else if (avg > 1 / 30 && q.radius > 3) this.setRadius(q.radius - 1);
+    } else if (change === 'radius') this.chunks.radius = this.quality.radius;
   }
 }

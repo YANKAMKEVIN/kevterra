@@ -2,7 +2,7 @@
 import { Game } from '../game/game';
 import { PHARES } from '../game/phares';
 import { SaveData } from '../save/save';
-import { clear, h } from './dom';
+import { h } from './dom';
 
 export interface TitleHooks { onContinue(): void; onNew(seed: string): void; onOptions(): void }
 
@@ -74,12 +74,4 @@ export function endScreen(g: Game, playSeconds: number, onContinue: () => void, 
     h('button', { class: 'btn or', text: 'Continuer à bâtir', onclick: onContinue }));
   box.append(f);
   return h('div', { class: 'ecran', id: 'fin' }, box);
-}
-
-export function setLoading(text: string | null): void {
-  const el = document.getElementById('chargement');
-  if (!el) return;
-  if (text === null) { el.remove(); return; }
-  clear(el);
-  el.append(text);
 }

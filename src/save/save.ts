@@ -162,17 +162,19 @@ export class SaveStore {
   write(d: SaveData): void {
     const text = encode(d);
     decode(text); // relecture de contrôle avant d'écraser quoi que ce soit
-    const prev = this.kv.getItem(SAVE_KEY);
+    let prev: string | null = null;
+    try { prev = this.kv.getItem(SAVE_KEY); } catch { /* illisible : rien à archiver */ }
     if (prev) {
       try { decode(prev); this.kv.setItem(BACKUP_KEY, prev); } catch { /* ancienne sauvegarde corrompue : on ne l'archive pas */ }
     }
     this.kv.setItem(SAVE_KEY, text);
   }
 
-  /** Charge la sauvegarde principale, sinon le secours. */
+  /** Charge la sauvegarde principale, sinon le secours ; null si rien de lisible (ou stockage interdit). */
   read(): { data: SaveData; fromBackup: boolean } | null {
     for (const [key, fromBackup] of [[SAVE_KEY, false], [BACKUP_KEY, true]] as const) {
-      const t = this.kv.getItem(key);
+      let t: string | null = null;
+      try { t = this.kv.getItem(key); } catch { /* stockage inaccessible (mode privé, politique du navigateur) */ }
       if (!t) continue;
       try { return { data: decode(t), fromBackup }; } catch { /* essaie le suivant */ }
     }
@@ -181,5 +183,7 @@ export class SaveStore {
 
   exists(): boolean { return this.read() !== null; }
 
-  clear(): void { this.kv.removeItem(SAVE_KEY); this.kv.removeItem(BACKUP_KEY); }
+  clear(): void {
+    for (const k of [SAVE_KEY, BACKUP_KEY]) try { this.kv.removeItem(k); } catch { /* stockage inaccessible */ }
+  }
 }

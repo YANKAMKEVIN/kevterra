@@ -22,12 +22,39 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Garde de taille (400 lignes par fichier)
+        run: npm run check:sizes
       - run: npm test
       - run: npm run build
 
+  fumee:
+    name: Fumée navigateur et performance (WebGL, worker, chargement, mobile, sans stockage)
+    needs: verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run smoke
+      - name: Mesure de performance (génération initiale, images sur 5 s)
+        run: npm run perf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance
+          path: |
+            perf.json
+            captures-e2e/00_chargement.png
+
   parcours:
     name: Parcours complet dans le navigateur
-    needs: verifier
+    needs: fumee
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -48,7 +75,7 @@ jobs:
 
   deployer:
     name: Publier sur GitHub Pages
-    needs: [verifier, parcours]
+    needs: [verifier, fumee, parcours]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

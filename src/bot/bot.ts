@@ -10,7 +10,7 @@ import { PHARES } from '../game/phares';
 import { EYE_H } from '../game/physics';
 import { B } from '../world/blocks';
 import { CHUNK, CHUNK_VOL, HEIGHT } from '../world/constants';
-import { planActe2 } from './acte2';
+import { planActe1 } from './acte1';
 import { Skill, aim, base, fillerCount, freeSpotNear, mineCell, wait, walkTo } from './nav';
 
 export interface BotLog { t: number; msg: string }
@@ -260,74 +260,8 @@ export class Bot {
 
   // ————— Histoire complète —————
   *plan(): Skill<boolean> {
-    const g = this.g;
     try {
-      this.say('Chapitre I');
-      yield* this.need(yield* this.collect([B.Tronc, B.TroncSaule], 'tronc', 12), 'bois');
-      yield* this.craft('planches', 9);
-      yield* this.craft('baton', 2);
-      yield* this.need(yield* this.ensureStation(B.Etabli, 'etabli'), 'établi');
-      yield* this.need(yield* this.craft('pioche_bois'), 'pioche bois');
-      yield* this.need(yield* this.collect([B.Pierre], 'pierre', 24), 'pierre');
-      yield* this.need(yield* this.craft('pioche_pierre'), 'pioche pierre');
-      yield* this.need(yield* this.collect([B.Buisson], 'baie', 3), 'baies');
-
-      this.say('Chapitre II');
-      yield* this.need(yield* this.collect([B.Charbon], 'charbon', 22), 'charbon');
-      yield* this.need(yield* this.collect([B.Pierre], 'pierre', 12), 'pierre four');
-      yield* this.need(yield* this.ensureStation(B.Four, 'four'), 'four');
-      yield* this.need(yield* this.collect([B.Sable], 'sable', 8), 'sable');
-      yield* this.need(yield* this.craft('verre', 2), 'verre');
-      yield* this.need(yield* this.craftUntil('baton', 6), 'bâtons');
-      yield* this.need(yield* this.craft('lanterne', 2), 'lanternes');
-      yield* this.placeNear(B.Lanterne, 4);
-      yield* this.need(yield* this.collect([B.Fleur], 'fleur', 3), 'coquelicots');
-
-      this.say('Chapitre III');
-      yield* this.need(yield* this.collect([B.Cuivre], 'cuivre_brut', 8, 50), 'cuivre');
-      yield* this.need(yield* this.craft('lingot_cuivre', 3), 'lingots cuivre');
-      yield* this.need(yield* this.collect([B.Fer], 'fer_brut', 12, 36), 'fer');
-      yield* this.need(yield* this.craft('lingot_fer', 6), 'lingots fer');
-      yield* this.need(yield* this.craft('pioche_fer'), 'pioche fer');
-      yield* this.need(yield* this.collect([B.Sable], 'sable', 4), 'sable 2');
-      yield* this.need(yield* this.craft('verre', 1), 'verre 2');
-      yield* this.need(yield* this.craftUntil('baton', 2), 'bâtons 2');
-      yield* this.need(yield* this.craft('lanterne', 2), 'lanternes 2');
-      yield* this.need(yield* this.craft('flamme_verte'), 'flamme verte');
-      yield* this.need(yield* this.lightSite(0), 'phare 0');
-
-      this.say('Chapitre IV');
-      yield* this.need(yield* this.goSite(1), 'désert');
-      yield* this.need(yield* this.collect([B.Gres], 'gres', 8), 'grès');
-      yield* this.need(yield* this.collect([B.Cactus], 'cactus', 2), 'cactus');
-      yield* this.need(yield* this.craft('gres_taille', 2), 'grès taillé');
-      yield* this.need(yield* this.craft('flamme_ocre'), 'flamme ocre');
-      yield* this.need(yield* this.lightSite(1), 'phare 1');
-
-      this.say('Chapitre V');
-      yield* this.need(yield* this.goSite(2), 'toundra');
-      yield* this.need(yield* this.collect([B.Glace], 'glace', 8), 'glace');
-      yield* this.need(yield* this.collect([B.FleurBleue], 'fleur_bleue', 3), 'bleuets');
-      yield* this.need(yield* this.craft('flamme_givre'), 'flamme givre');
-      yield* this.need(yield* this.lightSite(2), 'phare 2');
-
-      this.say('Chapitre VI');
-      yield* this.need(yield* this.collect([B.Azurite], 'azurite', 13, 19), 'azurite');
-      yield* this.need(yield* this.craft('pioche_azurite'), 'pioche azurite');
-      yield* this.need(yield* this.goSite(3), 'marais');
-      yield* this.need(yield* this.collect([B.Champignon], 'champignon', 6), 'lumicèpes');
-      yield* this.need(yield* this.hunt(10), 'essences');
-      yield* this.need(yield* this.craft('flamme_emeraude'), 'flamme émeraude');
-      yield* this.need(yield* this.lightSite(3), 'phare 3');
-
-      this.say('Chapitre VII');
-      yield* this.need(yield* this.craft('flamme_aurore'), 'flamme aurore');
-      yield* this.need(yield* this.lightSite(4), 'phare 4');
-      this.say('Aurore atteinte');
-      if (!g.ended || this.stopAfterActe1) return g.ended;
-      yield* this.need(yield* planActe2(this), 'acte II');
-      this.say('Lumière céleste');
-      return g.finished;
+      return yield* planActe1(this);
     } catch (e) {
       this.say(String(e));
       return false;

@@ -6,50 +6,23 @@ import { BLOCKS, B } from '../world/blocks';
 import { HEIGHT } from '../world/constants';
 import { World } from '../world/world';
 import { Herd } from './animals';
+import { CHEST_SLOTS, chestKey, openChest, transferStack } from './chests';
 import { Station, Recipe, craft, recipeById } from './crafting';
+import type { GameEvent, Input, SimState } from './events';
 import { Farm } from './farm';
 import { useAct2 } from './interact';
 import { Inventory, HOTBAR, Stack } from './inventory';
-import { item, MINING_SPEED } from './items';
-import { Brume, BRUME_SPEED, nearLight, trySpawn } from './mobs';
-import { Body, EYE_H, Hit, collides, moveBody, raycast } from './physics';
+import { item } from './items';
+import { breakBlock, mineTick } from './mining';
+import { Brume } from './mobs';
+import { moveStep } from './movement';
+import { updateBrumes } from './night';
+import { Body, Hit, EYE_H, collides, raycast } from './physics';
 import { ACTE1_PHARES, PHARES, Perk } from './phares';
 import { ALL_QUESTS, CHAPTERS, DEFIS, currentChapter, progress } from './quests';
 
-export interface Input {
-  /** Avant/arrière et pas latéral, dans [-1, 1]. */
-  forward: number;
-  strafe: number;
-  yaw: number;
-  pitch: number;
-  jump: boolean;
-  sprint: boolean;
-  /** Maintenu pour miner / frapper. */
-  mine: boolean;
-  /** Impulsion : utiliser / poser. */
-  use: boolean;
-  slot: number;
-}
-
-export const emptyInput = (): Input => ({ forward: 0, strafe: 0, yaw: 0, pitch: 0, jump: false, sprint: false, mine: false, use: false, slot: 0 });
-
-export type GameEvent =
-  | { t: 'toast'; text: string; tone?: 'info' | 'good' | 'warn' }
-  | { t: 'quest'; id: string; titre: string }
-  | { t: 'chapter'; index: number }
-  | { t: 'break'; x: number; y: number; z: number; block: number }
-  | { t: 'place'; x: number; y: number; z: number; block: number }
-  | { t: 'hurt'; amount: number }
-  | { t: 'death' }
-  | { t: 'phare'; index: number }
-  | { t: 'brume'; x: number; y: number; z: number }
-  | { t: 'craft'; out: string }
-  | { t: 'eat' }
-  | { t: 'chest'; key: string }
-  | { t: 'dawn' }
-  | { t: 'lainard'; x: number; y: number; z: number }
-  | { t: 'end' }
-  | { t: 'finale' };
+export { emptyInput } from './events';
+export type { GameEvent, Input } from './events';
 
 export const DAY_LENGTH = 600;
 export const MAX_HEALTH = 20;
@@ -80,12 +53,8 @@ export class Game {
   readonly herd: Herd;
 
   private lastHurt = -100;
-  private lastBlocked = false;
   private regenTimer = 0;
-  private attackCd = 0;
-  private spawnTimer = 3;
-  private brumeCounter = 0;
-  private peakY: number;
+  private readonly st: SimState = { peakY: 0, lastBlocked: false, attackCd: 0, spawnTimer: 3, brumeCounter: 0 };
   private diedThisNight = false;
   private wasNight = false;
   private questTimer = 0;
@@ -95,9 +64,19 @@ export class Game {
     this.world = new World(seed);
     this.herd = new Herd(seed);
     const s = this.world.gen.spawn;
-    this.body = { x: s.x + 0.5, y: this.world.surfaceY(s.x, s.z, s.y + 3) + 1, z: s.z + 0.5, vx: 0, vy: 0, vz: 0, onGround: false, inWater: false, headInWater: false };
-    this.peakY = this.body.y;
+    this.body = { x: s.x + 0.5, y: this.standY(s.x, s.z, s.y + 3), z: s.z + 0.5, vx: 0, vy: 0, vz: 0, onGround: false, inWater: false, headInWater: false };
+    this.st.peakY = this.body.y;
     this.wasNight = this.isNight();
+  }
+
+  /**
+   * Hauteur où poser le joueur dans la colonne (x, z) : sur le sol, ou plus haut si le
+   * feuillage d'un arbre voisin l'y emprisonnerait (sinon il ne peut plus bouger).
+   */
+  standY(x: number, z: number, fromY: number): number {
+    let y = this.world.surfaceY(x, z, fromY) + 1;
+    while (y < HEIGHT - 2 && collides(this.world, x + 0.5, y, z + 0.5)) y++;
+    return y;
   }
 
   // ————— Temps —————
@@ -162,12 +141,12 @@ export class Game {
     this.yaw = input.yaw;
     this.pitch = Math.max(-1.55, Math.min(1.55, input.pitch));
     this.selected = Math.max(0, Math.min(HOTBAR - 1, input.slot));
-    this.move(dt, input);
-    this.attackCd -= dt;
-    if (input.mine) this.mineTick(dt); else this.mining = null;
+    moveStep(this, this.st, dt, input);
+    this.st.attackCd -= dt;
+    if (input.mine) mineTick(this, this.st, dt, REACH); else this.mining = null;
     if (input.use) this.use();
     this.updateTime();
-    this.updateBrumes(dt);
+    updateBrumes(this, this.st, dt);
     this.farm.update(this.world, dt, this.time);
     this.herd.spawnNear(this.world, this.body.x, this.body.y, this.body.z, this.isNight(), dt);
     this.herd.update(this.world, dt, this.time, this.body.x, this.body.z, this.inv.slots[this.selected]?.item === 'ble');
@@ -178,113 +157,8 @@ export class Game {
     if (this.unloadTimer <= 0) { this.unloadTimer = 5; this.world.unloadFar(this.body.x, this.body.z, 12); }
   }
 
-  private move(dt: number, input: Input): void {
-    const b = this.body;
-    const prevX = b.x, prevZ = b.z;
-    let speed = input.sprint ? 5.6 : 4.3;
-    if (this.has(Perk.Vitesse)) speed *= 1.15;
-    if (b.inWater) speed *= 0.6;
-    const len = Math.hypot(input.forward, input.strafe);
-    const f = len > 1 ? input.forward / len : input.forward;
-    const s = len > 1 ? input.strafe / len : input.strafe;
-    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const tx = (-sin * f + cos * s) * speed;
-    const tz = (-cos * f - sin * s) * speed;
-    const k = b.onGround ? 1 : b.inWater ? 0.15 : 0.12;
-    b.vx += (tx - b.vx) * Math.min(1, k * (b.onGround ? 1 : 60 * dt));
-    b.vz += (tz - b.vz) * Math.min(1, k * (b.onGround ? 1 : 60 * dt));
-    if (b.inWater) {
-      b.vy -= 10 * dt;
-      b.vy *= 1 - 2.5 * dt;
-      if (input.jump) b.vy = Math.min(b.vy + 30 * dt, 3.4);
-      // Pied au fond (eau peu profonde) : on peut sauter franchement.
-      if (input.jump && b.onGround) b.vy = 7;
-      // Sortie de l'eau : élan pour escalader une berge.
-      if (input.jump && this.lastBlocked && len > 0.1) b.vy = Math.max(b.vy, 6.8);
-    } else {
-      b.vy -= 27 * dt;
-      if (input.jump && b.onGround) b.vy = 8.6;
-      // Planeur (faveur du Phare céleste) : chute lente en maintenant Sauter.
-      if (input.jump && !b.onGround && b.vy < -2.2 && this.has(Perk.Planeur)) { b.vy = -2.2; this.peakY = b.y; this.stat('vol', dt); }
-    }
-    b.vy = Math.max(b.vy, -40);
-    const wasGround = b.onGround;
-    const blocked = moveBody(this.world, b, dt);
-    this.lastBlocked = blocked;
-    if (blocked && this.autoJump && b.onGround && len > 0.1) {
-      const nx = b.x + Math.sign(tx) * 0.45 * (Math.abs(tx) > 0.1 ? 1 : 0);
-      const nz = b.z + Math.sign(tz) * 0.45 * (Math.abs(tz) > 0.1 ? 1 : 0);
-      if (!collides(this.world, nx, b.y + 1.05, nz) && !collides(this.world, b.x, b.y + 1.05, b.z)) b.vy = 8.6;
-    }
-    if (b.inWater || b.onGround) {
-      if (b.onGround && !wasGround && !b.inWater) {
-        const fall = this.peakY - b.y;
-        if (fall > 3.5 && !this.has(Perk.Chute)) this.hurt(Math.floor(fall - 3));
-      }
-      this.peakY = b.y;
-    } else this.peakY = Math.max(this.peakY, b.y);
-    if (b.y < -10) { b.y = HEIGHT; this.hurt(4); }
-    this.stat('distance', Math.hypot(b.x - prevX, b.z - prevZ));
-    const fy = Math.floor(b.y);
-    if (fy > (this.stats.altitude ?? 0)) this.stats.altitude = fy;
-    if (fy <= 3) this.stats.profondeur = 1;
-    if (fy <= 9) this.stats.abysse = 1;
-  }
-
-  private mineTick(dt: number): void {
-    const [ox, oy, oz] = this.eye();
-    const [dx, dy, dz] = this.lookDir();
-    // Les brumes d'abord.
-    if (this.attackCd <= 0) {
-      for (const m of this.brumes) {
-        const rx = m.x - ox, ry = m.y - oy, rz = m.z - oz;
-        const along = rx * dx + ry * dy + rz * dz;
-        if (along < 0 || along > REACH) continue;
-        const perp = Math.hypot(rx - dx * along, ry - dy * along, rz - dz * along);
-        if (perp < 0.8) {
-          this.attackCd = 0.35;
-          m.hp -= 1 + this.inv.bestTier() * 0.5;
-          if (m.hp <= 0) this.killBrume(m);
-          this.mining = null;
-          return;
-        }
-      }
-    }
-    const hit = raycast(this.world, ox, oy, oz, dx, dy, dz, REACH);
-    if (!hit) { this.mining = null; return; }
-    const def = BLOCKS[hit.block];
-    if (!isFinite(def.hardness)) { this.mining = null; return; }
-    const m = this.mining;
-    if (!m || m.x !== hit.x || m.y !== hit.y || m.z !== hit.z) {
-      const tier = this.inv.bestTier();
-      let total = def.hardness / MINING_SPEED[tier];
-      if (this.has(Perk.Minage)) total /= 1.35;
-      this.mining = { x: hit.x, y: hit.y, z: hit.z, progress: 0, total: Math.max(0.05, total) };
-      return;
-    }
-    m.progress += dt;
-    if (m.progress >= m.total) {
-      this.breakBlock(hit.x, hit.y, hit.z);
-      this.mining = null;
-    }
-  }
-
   breakBlock(x: number, y: number, z: number): void {
-    const w = this.world;
-    const b = w.get(x, y, z);
-    const def = BLOCKS[b];
-    if (!isFinite(def.hardness) || b === B.Air) return;
-    const wet = w.get(x + 1, y, z) === B.Eau || w.get(x - 1, y, z) === B.Eau || w.get(x, y, z + 1) === B.Eau ||
-      w.get(x, y, z - 1) === B.Eau || w.get(x, y + 1, z) === B.Eau;
-    if (b === B.Coffre) this.emptyChest(`${x},${y},${z}`);
-    w.set(x, y, z, wet ? B.Eau : B.Air);
-    this.stat('casses');
-    if (def.drop && this.inv.bestTier() >= def.tier) this.gain(def.drop, 1);
-    if (b === B.Ble3) this.gain('graine', 1 + ((this.stats['recolte:ble'] ?? 0) % 2));
-    if (b === B.HerbeHaute && (this.stats.herbes = (this.stats.herbes ?? 0) + 1) % 3 === 1) this.gain('graine', 1);
-    this.emit({ t: 'break', x, y, z, block: b });
-    const above = w.get(x, y + 1, z);
-    if (BLOCKS[above].shape === 'cross') this.breakBlock(x, y + 1, z);
+    breakBlock(this, x, y, z);
   }
 
   gain(key: string, n: number): void {
@@ -315,37 +189,19 @@ export class Game {
   }
 
   // ————— Coffres —————
-  static readonly CHEST_SLOTS = 27;
+  static readonly CHEST_SLOTS = CHEST_SLOTS;
   chest(x: number, y: number, z: number): { key: string; slots: (Stack | null)[] } {
-    const key = `${x},${y},${z}`;
-    let slots = this.chests.get(key);
-    if (!slots) { slots = new Array(Game.CHEST_SLOTS).fill(null); this.chests.set(key, slots); }
-    return { key, slots };
+    const key = chestKey(x, y, z);
+    return { key, slots: openChest(this.chests, key) };
   }
 
   /** Déplace une pile entière entre le sac et un coffre. */
   transfer(key: string, fromChest: boolean, slot: number): void {
-    const c = this.chests.get(key);
-    if (!c) return;
-    if (fromChest) {
-      const s = c[slot];
-      if (!s) return;
-      const left = this.inv.add(s.item, s.n);
-      c[slot] = left > 0 ? { item: s.item, n: left } : null;
-    } else {
-      const s = this.inv.slots[slot];
-      if (!s) return;
-      let n = s.n;
-      for (let i = 0; i < c.length && n > 0; i++) {
-        const t = c[i];
-        if (t && t.item === s.item && t.n < 64) { const k = Math.min(n, 64 - t.n); t.n += k; n -= k; }
-      }
-      for (let i = 0; i < c.length && n > 0; i++) if (!c[i]) { c[i] = { item: s.item, n }; n = 0; }
-      if (n > 0) s.n = n; else this.inv.slots[slot] = null;
-    }
+    transferStack(this.chests, this.inv, key, fromChest, slot);
   }
 
-  private emptyChest(key: string): void {
+  /** Casse un coffre : son contenu revient dans le sac. */
+  emptyChest(key: string): void {
     const c = this.chests.get(key);
     if (!c) return;
     for (const s of c) if (s) this.gain(s.item, s.n);
@@ -424,7 +280,7 @@ export class Game {
   }
   teleport(x: number, y: number, z: number): void {
     Object.assign(this.body, { x, y, z, vx: 0, vy: 0, vz: 0 });
-    this.peakY = y;
+    this.st.peakY = y;
   }
 
   hurt(n: number): void {
@@ -444,7 +300,7 @@ export class Game {
       const d = Math.hypot(s.x - this.body.x, s.z - this.body.z);
       if (this.lit[i] && d < bd) { bd = d; best = { x: s.x + 2, y: s.y + 1, z: s.z }; }
     });
-    const y = this.world.surfaceY(best.x, best.z, best.y + 3) + 1;
+    const y = this.standY(best.x, best.z, best.y + 3);
     this.teleport(best.x + 0.5, y, best.z + 0.5);
     this.health = MAX_HEALTH;
     this.brumes = [];
@@ -465,47 +321,6 @@ export class Game {
     }
     if (!this.wasNight && night) this.diedThisNight = false;
     this.wasNight = night;
-  }
-
-  private updateBrumes(dt: number): void {
-    const night = this.isNight();
-    const b = this.body;
-    const max = this.has(Perk.Nuit) ? 2 : 4;
-    this.spawnTimer -= dt;
-    if (night && this.spawnTimer <= 0 && this.brumes.length < max) {
-      this.spawnTimer = this.has(Perk.Nuit) ? 22 : 13;
-      const m = trySpawn(this.world, this.seed, ++this.brumeCounter, b.x, b.y, b.z);
-      if (m) this.brumes.push(m);
-    }
-    const cy = b.y + 1;
-    for (const m of this.brumes) {
-      m.cooldown -= dt;
-      if (!night || m.fleeing) { m.fade -= dt * 0.8; continue; }
-      m.fade = Math.min(1, m.fade + dt);
-      if ((this.brumeCounter + m.id + Math.floor(this.time * 2)) % 7 === 0 && nearLight(this.world, m.x, m.y, m.z, 4)) {
-        m.fleeing = true;
-        continue;
-      }
-      const dx = b.x - m.x, dy = cy - m.y, dz = b.z - m.z;
-      const d = Math.hypot(dx, dy, dz);
-      if (d > 48) { m.fade = 0; m.fleeing = true; continue; }
-      const sp = BRUME_SPEED * dt / Math.max(d, 0.01);
-      m.x += dx * sp; m.y += dy * sp; m.z += dz * sp;
-      m.y += Math.sin(this.time * 3 + m.id) * 0.01;
-      if (d < 1.2 && m.cooldown <= 0) {
-        m.cooldown = 1.5;
-        this.hurt(this.has(Perk.Nuit) ? 2 : 3);
-        b.vx += (dx / d) * 6; b.vz += (dz / d) * 6; b.vy = 4;
-      }
-    }
-    this.brumes = this.brumes.filter((m) => m.hp > 0 && m.fade > -0.01 && !(m.fleeing && m.fade <= 0));
-  }
-
-  private killBrume(m: Brume): void {
-    m.hp = 0;
-    this.stat('brumes');
-    this.gain('essence_brume', m.id % 4 === 0 ? 2 : 1);
-    this.emit({ t: 'brume', x: m.x, y: m.y, z: m.z });
   }
 
   checkQuests(): void {

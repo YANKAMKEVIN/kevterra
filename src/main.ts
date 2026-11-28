@@ -3,38 +3,25 @@ import './ui/style.css';
 import { Audio } from './audio/audio';
 import { Bot } from './bot/bot';
 import { seedFromText } from './core/rng';
+import { handleEvents } from './app/events';
+import { loadOptions, saveOptions, store } from './app/storage';
 import { Recipe } from './game/crafting';
-import { Game, GameEvent } from './game/game';
-import { item } from './game/items';
-import { PHARES } from './game/phares';
-import { CHAPTERS } from './game/quests';
+import { Game } from './game/game';
 import { Controls } from './input/controls';
 import { Renderer } from './render/renderer';
-import { SaveStore, restore, snapshot } from './save/save';
+import { restore, snapshot } from './save/save';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
 import { initIcons } from './ui/icons';
+import { setLoading, setLoadingProgress } from './ui/loading';
 import { Menu, Options, Tab } from './ui/menu';
-import { endScreen, pauseScreen, setLoading, titleScreen } from './ui/screens';
-import { B, BLOCKS } from './world/blocks';
+import { pauseScreen, titleScreen } from './ui/screens';
 
 type State = 'titre' | 'jeu' | 'menu' | 'pause' | 'fin';
 const STEP = 1 / 60;
 const params = new URLSearchParams(location.search);
-const OPT_KEY = 'kevterra.options';
-
-function safeStorage(): Storage | null {
-  try { const s = window.localStorage; s.setItem('kevterra.test', '1'); s.removeItem('kevterra.test'); return s; } catch { return null; }
-}
-const storage = safeStorage();
-const memory = new Map<string, string>();
-const kv = storage ?? { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) };
-const store = new SaveStore(kv);
-
-function loadOptions(): Options {
-  const def: Options = { radius: 0, sensitivity: 1, volume: 0.8, music: 0.5, autoJump: true };
-  try { return { ...def, ...JSON.parse(kv.getItem(OPT_KEY) ?? '{}') }; } catch { return def; }
-}
+/** Texte de l'écran de chargement (démarrage et nouveau monde). */
+const LOADING_TEXT = 'Génération du monde…';
 
 class App {
   state: State = 'titre';
@@ -59,10 +46,11 @@ class App {
   private loadingFor = 0;
 
   constructor() {
+    setLoading(LOADING_TEXT);
     const canvas = document.getElementById('vue') as HTMLCanvasElement;
     const saved = store.read();
     this.game = new Game(saved?.data.seed ?? 2026);
-    this.renderer = new Renderer(canvas, this.game, this.opts.radius || undefined);
+    this.renderer = new Renderer(canvas, this.game, this.opts.radius || undefined, params.has('bot') || params.has('capture'));
     if (!this.opts.radius) this.opts.radius = this.renderer.quality.radius;
     initIcons(this.renderer.atlas);
     this.controls = new Controls(canvas, {
@@ -82,7 +70,7 @@ class App {
     this.hud.root.classList.add('cache');
     document.body.append(this.hud.root, this.menu.root);
     window.addEventListener('resize', () => this.renderer.resize());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+    document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
     window.addEventListener('pagehide', () => this.save());
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock);
@@ -100,12 +88,12 @@ class App {
     this.audio.music = o.music;
     this.audio.applyVolumes();
     this.game.autoJump = o.autoJump;
-    if (o.radius && o.radius !== this.renderer.quality.radius) this.renderer.setRadius(o.radius);
-    try { kv.setItem(OPT_KEY, JSON.stringify(o)); } catch { /* stockage plein ou interdit */ }
+    if (o.radius && o.radius !== this.renderer.maxRadius) this.renderer.setRadius(o.radius);
+    saveOptions(o);
   }
 
   // ————— Écrans —————
-  private setOverlay(el: HTMLElement | null): void {
+  setOverlay(el: HTMLElement | null): void {
     this.overlay?.remove();
     this.overlay = el;
     if (el) document.body.append(el);
@@ -138,7 +126,7 @@ class App {
     this.controls.showTouch(true);
     this.state = 'jeu';
     this.loading = true;
-    setLoading('Génération du monde…');
+    setLoading(LOADING_TEXT);
   }
 
   newGame(seedText: string, bot = false): void {
@@ -204,9 +192,23 @@ class App {
     if (this.game.craft(r)) this.audio.play('fabrique');
   }
 
+  /** Onglet caché : on sauvegarde, on coupe le son et la boucle ne simule ni ne dessine plus. */
+  hidden = false;
+  onVisibility(hidden: boolean): void {
+    this.hidden = hidden;
+    if (hidden) { this.save(); this.audio.suspend(); }
+    else { this.last = performance.now(); this.acc = 0; this.audio.resume(); }
+  }
+
   // ————— Boucle —————
   loop(): void {
     const now = performance.now();
+    if (this.hidden) {
+      // Certains navigateurs continuent d'appeler requestAnimationFrame (cadre intégré, aperçu) : on ne fait rien.
+      this.last = now;
+      requestAnimationFrame(() => this.loop());
+      return;
+    }
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
@@ -229,19 +231,30 @@ class App {
         steps++;
       }
       if (this.acc > STEP * 4) this.acc = 0;
-      this.handleEvents(g.drainEvents());
+      handleEvents(this, g.drainEvents());
       this.footsteps(dt);
       this.saveTimer += dt;
       if (this.saveTimer > 30) { this.saveTimer = 0; this.save(); this.menu.captureMap(); }
     }
     if (this.state === 'titre' || (this.state === 'menu' && this.hud.root.classList.contains('cache'))) this.titleCamera(dt);
     const pending = this.renderer.frame(dt, this.time);
-    if (this.loading) this.loadingFor += dt;
-    if (this.loading && (pending <= Math.max(2, this.renderer.quality.radius * 2) || this.loadingFor > 6)) { this.loading = false; this.loadingFor = 0; setLoading(null); }
+    if (this.loading) this.updateLoading(dt, pending);
     if (this.state !== 'titre') this.hud.update(g, dt);
     this.audio.updateMusic(g.isNight());
     requestAnimationFrame(() => this.loop());
   }
+
+  /** Barre de chargement : fini quand le voisinage est construit (ou au bout de 6 s sur machine lente). */
+  private updateLoading(dt: number, pending: number): void {
+    this.loadingFor += dt;
+    const left = Math.max(0, pending - this.loadingSlack());
+    const target = Math.max(1, this.renderer.chunks.target - this.loadingSlack());
+    setLoadingProgress(Math.max(1 - left / target, this.loadingFor / 6));
+    if (left === 0 || this.loadingFor > 6) { this.loading = false; this.loadingFor = 0; setLoadingProgress(1); setLoading(null); }
+  }
+
+  /** Tronçons lointains qu'on laisse se construire après l'écran de chargement. */
+  private loadingSlack(): number { return Math.max(2, this.renderer.quality.radius * 2); }
 
   private titleCamera(dt: number): void {
     const s = this.game.world.gen.spawn;
@@ -261,41 +274,6 @@ class App {
     if (!b.onGround || Math.hypot(b.vx, b.vz) < 1) return;
     this.stepTimer -= dt;
     if (this.stepTimer <= 0) { this.stepTimer = 0.38; this.audio.play('pas', 0.8 + Math.random() * 0.4); }
-  }
-
-  private handleEvents(evs: GameEvent[]): void {
-    for (const e of evs) {
-      switch (e.t) {
-        case 'toast': this.hud.toast(e.text, e.tone); break;
-        case 'break': this.renderer.fx.burst(e.x, e.y, e.z, e.block); this.audio.play('casse', BLOCKS[e.block].hardness > 3 ? 0.7 : 1.1); break;
-        case 'place': this.audio.play('pose'); break;
-        case 'hurt': this.hud.flashHurt(); this.audio.play('aie'); this.renderer.shake = 1; break;
-        case 'death': this.hud.showBanner('Évanoui…', 'Tu te réveilles près du dernier phare allumé.', '#ff8a6a'); break;
-        case 'quest': this.hud.toast(`✔ ${e.titre}`, 'good'); this.audio.play('quete'); break;
-        case 'chapter': if (e.index < CHAPTERS.length) this.hud.showBanner(CHAPTERS[e.index].titre, 'Nouveau chapitre du carnet', '#ffd27a'); break;
-        case 'phare': this.hud.showBanner(PHARES[e.index].nom, PHARES[e.index].faveur, PHARES[e.index].couleur); this.audio.play('phare'); this.save(); break;
-        case 'brume': this.audio.play('brume'); break;
-        case 'craft': this.hud.toast(`+ ${item(e.out).nom}`); break;
-        case 'eat': this.audio.play('mange'); break;
-        case 'chest':
-          this.controls.releasePointer();
-          this.state = 'menu';
-          this.menu.chestKey = e.key;
-          this.menu.show('coffre');
-          break;
-        case 'dawn': this.hud.toast('L’aube se lève, les brumes se dissipent.'); break;
-        case 'lainard': this.renderer.fx.burst(e.x - 0.5, e.y + 0.6, e.z - 0.5, B.Laine); this.audio.play('bele', 0.9 + Math.random() * 0.3); break;
-        case 'end': case 'finale': {
-          const finale = e.t === 'finale';
-          setTimeout(() => {
-            this.controls.releasePointer();
-            this.state = 'fin';
-            this.setOverlay(endScreen(this.game, this.playSeconds, () => { this.setOverlay(null); this.state = 'jeu'; }, finale));
-          }, 4500);
-          break;
-        }
-      }
-    }
   }
 }
 
