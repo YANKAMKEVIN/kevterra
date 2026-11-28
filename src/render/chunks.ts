@@ -1,15 +1,24 @@
 /**
  * Gestion des maillages de tronçons : file de priorité, budget par image, déchargement.
- * Quand tout est construit et que le joueur reste dans le même tronçon, `update` ne fait
- * rien (aucune allocation) : seuls les tronçons réellement modifiés sont remaillés.
+ * Le maillage lui-même part dans un worker (voir `meshService`) ; le fil principal n'extrait
+ * que la région de blocs. Un bloc modifié par le joueur est remaillé tout de suite sur le
+ * fil principal, pour une réponse immédiate. Quand tout est construit et que le joueur reste
+ * dans le même tronçon, `update` ne fait rien (aucune allocation).
  */
 import * as THREE from 'three';
 import { CHUNK, chunkKey } from '../world/constants';
 import { World } from '../world/world';
 import { ChunkMesh, MeshPart, meshRegion } from './mesher';
+import { Mesher, SyncMesher } from './meshService';
 import { PAD, RVOL, extractRegion } from './region';
 
-interface Entry { cx: number; cz: number; solid: THREE.Mesh | null; water: THREE.Mesh | null; dirty: boolean }
+interface Entry {
+  cx: number; cz: number; solid: THREE.Mesh | null; water: THREE.Mesh | null; dirty: boolean;
+  /** Version : un maillage revenu du worker n'est appliqué que s'il correspond encore à la dernière demande. */
+  ver: number;
+  /** Maillage demandé au worker et pas encore revenu. */
+  pending: boolean;
+}
 
 export class ChunkRenderer {
   readonly group = new THREE.Group();
@@ -17,8 +26,12 @@ export class ChunkRenderer {
   private region = new Uint8Array(RVOL);
   radius = 5;
   meshedCount = 0;
+  /** Tronçons voulus dans le disque de vue (pour la barre de chargement). */
+  target = 0;
+  private seq = 0;
+  private inFlight = 0;
 
-  constructor(private world: World, private solidMat: THREE.Material, private waterMat: THREE.Material) {
+  constructor(private world: World, private solidMat: THREE.Material, private waterMat: THREE.Material, readonly mesher: Mesher = new SyncMesher()) {
     world.onChange((x, _y, z, cx, cz) => {
       const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
       this.markDirty(cx, cz, true);
@@ -40,6 +53,8 @@ export class ChunkRenderer {
     const e = this.entries.get(chunkKey(cx, cz));
     if (!e) return;
     e.dirty = true;
+    e.ver = ++this.seq; // un maillage en route est désormais périmé : il sera ignoré à son retour
+    if (e.pending) { e.pending = false; this.inFlight--; }
     this.settled = false;
     if (urgent) this.urgent.add(e);
   }
@@ -50,13 +65,14 @@ export class ChunkRenderer {
     const moved = pcx !== this.lastPcx || pcz !== this.lastPcz || this.radius !== this.lastRadius;
     if (!moved && this.settled && this.urgent.size === 0) return 0;
     const t0 = performance.now();
-    for (const e of this.urgent) if (e.dirty) this.build(e.cx, e.cz);
+    for (const e of this.urgent) if (e.dirty) this.buildNow(e.cx, e.cz);
     this.urgent.clear();
     if (moved) {
       this.lastPcx = pcx; this.lastPcz = pcz; this.lastRadius = this.radius;
       const keep = this.radius + 1;
       for (const [k, e] of this.entries) {
         if (Math.abs(e.cx - pcx) > keep || Math.abs(e.cz - pcz) > keep) {
+          if (e.pending) { e.pending = false; this.inFlight--; }
           this.dispose(e);
           this.entries.delete(k);
         }
@@ -64,31 +80,62 @@ export class ChunkRenderer {
     }
     const want: [number, number, number][] = [];
     const r2 = (this.radius + 0.5) ** 2;
+    let target = 0;
     for (let dz = -this.radius; dz <= this.radius; dz++) for (let dx = -this.radius; dx <= this.radius; dx++) {
       if (dx * dx + dz * dz > r2) continue;
+      target++;
       const e = this.entries.get(chunkKey(pcx + dx, pcz + dz));
       if (!e || e.dirty) want.push([pcx + dx, pcz + dz, dx * dx + dz * dz]);
     }
+    this.target = target;
     want.sort((a, b) => a[2] - b[2]);
-    let built = 0;
+    let sent = 0;
     for (const [cx, cz] of want) {
-      if (built > 0 && performance.now() - t0 > budgetMs) break;
-      this.build(cx, cz);
-      built++;
+      if (this.mesher.busy >= this.mesher.capacity) break;
+      if (sent > 0 && performance.now() - t0 > budgetMs) break;
+      this.submit(cx, cz);
+      sent++;
     }
-    const left = want.length - built;
+    const left = want.length - sent + this.inFlight;
     this.settled = left === 0;
     return left;
   }
 
-  private build(cx: number, cz: number): void {
+  private entry(cx: number, cz: number): Entry {
     const k = chunkKey(cx, cz);
     let e = this.entries.get(k);
-    if (!e) { e = { cx, cz, solid: null, water: null, dirty: true }; this.entries.set(k, e); }
+    if (!e) { e = { cx, cz, solid: null, water: null, dirty: true, ver: 0, pending: false }; this.entries.set(k, e); }
+    return e;
+  }
+
+  /** Demande le maillage au service (worker ou repli) ; appliqué à son retour s'il est toujours d'actualité. */
+  private submit(cx: number, cz: number): void {
+    const e = this.entry(cx, cz);
+    const ver = e.ver = ++this.seq;
+    e.dirty = false;
+    if (!e.pending) { e.pending = true; this.inFlight++; }
+    const region = extractRegion(this.world, cx, cz, this.mesher.takeRegion());
+    this.mesher.submit(region, (m) => {
+      if (this.entries.get(chunkKey(cx, cz)) !== e) return; // déchargé ou monde changé entre-temps
+      if (e.ver !== ver) return; // une demande plus récente est en route ou déjà appliquée
+      if (e.pending) { e.pending = false; this.inFlight--; }
+      if (!m) { e.dirty = true; this.settled = false; return; }
+      this.install(e, m);
+    });
+  }
+
+  /** Maillage immédiat sur le fil principal (bloc modifié par le joueur). */
+  private buildNow(cx: number, cz: number): void {
+    const e = this.entry(cx, cz);
+    e.ver = ++this.seq;
+    if (e.pending) { e.pending = false; this.inFlight--; }
     extractRegion(this.world, cx, cz, this.region);
-    const m: ChunkMesh = meshRegion(this.region);
-    e.solid = this.apply(e.solid, m.solid, this.solidMat, cx, cz);
-    e.water = this.apply(e.water, m.water, this.waterMat, cx, cz);
+    this.install(e, meshRegion(this.region));
+  }
+
+  private install(e: Entry, m: ChunkMesh): void {
+    e.solid = this.apply(e.solid, m.solid, this.solidMat, e.cx, e.cz);
+    e.water = this.apply(e.water, m.water, this.waterMat, e.cx, e.cz);
     e.dirty = false;
     this.meshedCount++;
   }
@@ -119,6 +166,7 @@ export class ChunkRenderer {
     for (const e of this.entries.values()) this.dispose(e);
     this.entries.clear();
     this.urgent.clear();
+    this.inFlight = 0;
     this.settled = false;
     this.lastPcx = NaN;
   }

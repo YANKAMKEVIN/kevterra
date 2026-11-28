@@ -10,6 +10,7 @@ import { Creatures } from './creatures';
 import { Fx } from './fx';
 import { Hand } from './hand';
 import { makeMaterials, WorldUniforms } from './materials';
+import { Mesher, createMesher } from './meshService';
 import { Quality, QualityGovernor, initialQuality } from './quality';
 import { Sky, skyColors } from './sky';
 
@@ -35,6 +36,8 @@ export class Renderer {
   readonly governor: QualityGovernor;
   shake = 0;
   private hand: Hand;
+  /** Fil(s) de maillage, gardés d'un monde à l'autre. */
+  readonly mesher: Mesher = createMesher();
 
   /**
    * @param preserveDrawingBuffer garde l'image après affichage (captures du parcours e2e) ;
@@ -57,7 +60,7 @@ export class Renderer {
     const mats = makeMaterials(tex);
     this.uniforms = mats.uniforms;
     this.mats = mats;
-    this.chunks = new ChunkRenderer(game.world, mats.solid, mats.water);
+    this.chunks = new ChunkRenderer(game.world, mats.solid, mats.water, this.mesher);
     this.chunks.radius = this.quality.radius;
     this.fx = new Fx(game, this.atlas);
     this.creatures = new Creatures(game);
@@ -72,7 +75,7 @@ export class Renderer {
     this.scene.remove(this.chunks.group, this.fx.group, this.creatures.group);
     this.chunks.clear();
     this.game = g;
-    this.chunks = new ChunkRenderer(g.world, this.mats.solid, this.mats.water);
+    this.chunks = new ChunkRenderer(g.world, this.mats.solid, this.mats.water, this.mesher);
     this.chunks.radius = this.quality.radius;
     this.fx = new Fx(g, this.atlas);
     this.creatures = new Creatures(g);

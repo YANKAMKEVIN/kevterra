@@ -7,7 +7,7 @@ export const RS = CHUNK + PAD * 2;
 export const RVOL = RS * RS * HEIGHT;
 export const ridx = (x: number, y: number, z: number): number => (y * RS + z) * RS + x;
 
-export function extractRegion(w: World, cx: number, cz: number, out = new Uint8Array(RVOL)): Uint8Array {
+export function extractRegion(w: World, cx: number, cz: number, out: Uint8Array = new Uint8Array(RVOL)): Uint8Array {
   for (let ncz = -1; ncz <= 1; ncz++) for (let ncx = -1; ncx <= 1; ncx++) {
     const c = w.getChunk(cx + ncx, cz + ncz);
     const ox = ncx * CHUNK + PAD, oz = ncz * CHUNK + PAD;
