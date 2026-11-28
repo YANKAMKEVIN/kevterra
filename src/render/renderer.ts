@@ -10,7 +10,8 @@ import { Creatures } from './creatures';
 import { Fx } from './fx';
 import { Hand } from './hand';
 import { makeMaterials, WorldUniforms } from './materials';
-import { Mesher, createMesher } from './meshService';
+import { Mesher, compareWithMain, createMesher } from './meshService';
+import { extractRegion } from './region';
 import { Quality, QualityGovernor, initialQuality } from './quality';
 import { Sky, skyColors } from './sky';
 
@@ -134,6 +135,15 @@ export class Renderer {
     this.three.render(this.scene, cam);
     this.adapt(dt);
     return pending;
+  }
+
+  /** Auto-contrôle (fumée navigateur) : maillage du worker identique au fil principal autour du joueur. */
+  checkMeshing(n = 6): Promise<number> {
+    const w = this.game.world;
+    const cx = Math.floor(this.camera.position.x / CHUNK), cz = Math.floor(this.camera.position.z / CHUNK);
+    const regions: Uint8Array[] = [];
+    for (let i = 0; i < n; i++) regions.push(extractRegion(w, cx + (i % 3) - 1, cz + Math.floor(i / 3) - 1));
+    return compareWithMain(this.mesher, regions);
   }
 
   /** Qualité adaptative : résolution et distance suivent la fluidité mesurée. */

@@ -4,26 +4,17 @@
  * et sauvegarde, le mobile plafonne la résolution, et le jeu démarre même sans localStorage.
  * Usage : npm run build && npm run smoke
  */
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { closeSoon, devices, launchBrowser, realErrors, startServer } from './navigateur.mjs';
 
-const require = createRequire(import.meta.url);
-let pw;
-try { pw = require('playwright'); } catch { pw = require('@playwright/test'); }
-const { chromium, devices } = pw;
-
-const PORT = 4181;
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
-await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(String(PORT)) && r()));
-const BASE = `http://localhost:${PORT}/`;
-
-const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
-if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
-const browser = await chromium.launch(launch);
+const OUT = process.env.OUT ?? 'captures-e2e';
+mkdirSync(OUT, { recursive: true });
+const { server, base: BASE } = await startServer(4181);
+const browser = await launchBrowser();
 const errors = [];
 let failed = 0;
 const done = async (code) => {
-  await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
+  await closeSoon(browser.close());
   server.kill();
   process.exit(code);
 };
@@ -33,7 +24,7 @@ const watch = (page, label) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${label}] ${m.text()}`); });
 };
 const ready = (page) => page.waitForFunction(() => window.__kevterra && !document.getElementById('chargement'), null, { timeout: 60000 });
-/** Partie en cours et monde généré (le chargement d'une nouvelle partie n'a pas d'écran dédié). */
+/** Partie en cours et monde généré. */
 const playing = (page) => page.waitForFunction(() => window.__kevterra?.state === 'jeu' && !window.__kevterra.loading, null, { timeout: 60000 });
 const step = async (name, fn) => {
   console.log(name);
@@ -66,9 +57,30 @@ await step('Bureau : démarrage WebGL', async () => {
   });
   check(spread > 40, `l’image n’est pas vide (écart de luminance ${spread})`);
 
+  // Maillage : les workers tournent et produisent exactement la géométrie du fil principal.
+  const mode = await page.evaluate(() => window.__kevterra.renderer.mesher.mode);
+  check(mode === 'worker', `maillage dans un Web Worker (mode ${mode})`);
+  const diffs = await page.evaluate(() => window.__kevterra.renderer.checkMeshing(6));
+  check(diffs === 0, `maillage du worker identique au fil principal sur 6 tronçons (${diffs} écart)`);
+
+  // Nouvelle partie : l'écran de chargement s'affiche, avance, puis disparaît.
   await page.fill('.graine input', 'fumee');
   await page.click('#b-nouveau');
-  await playing(page);
+  const screen = await page.evaluate(() => {
+    const el = document.getElementById('chargement');
+    const bar = el?.querySelector('[role=progressbar]');
+    return { shown: !!el, text: el?.querySelector('.texte')?.textContent, logo: el?.querySelector('.logo')?.textContent, lamps: el?.querySelectorAll('.phares i').length, bar: !!bar };
+  });
+  check(screen.shown && screen.bar && screen.logo === 'KEVTERRA' && screen.lamps === 6, `écran de chargement pendant la génération (« ${screen.text} », ${screen.lamps} phares, barre)`);
+  await page.screenshot({ path: `${OUT}/00_chargement.png` });
+  await page.waitForFunction(() => {
+    const v = document.querySelector('#chargement [role=progressbar]')?.getAttribute('aria-valuenow');
+    if (v) window.__progresMax = Math.max(window.__progresMax ?? 0, Number(v));
+    return window.__kevterra?.state === 'jeu' && !window.__kevterra.loading;
+  }, null, { timeout: 60000, polling: 50 });
+  const end = await page.evaluate(() => ({ gone: !document.getElementById('chargement'), max: window.__progresMax ?? 0 }));
+  check(end.max > 0, `la barre de chargement avance (jusqu’à ${end.max} %)`);
+  check(end.gone, 'l’écran de chargement disparaît une fois le monde prêt');
   const st = await page.evaluate(() => window.__kevterra.state);
   check(st === 'jeu', `nouvelle partie lancée (état ${st})`);
 
@@ -141,7 +153,7 @@ await step('Sans localStorage (navigation privée stricte)', async () => {
   await ctx.close();
 });
 
-const real = errors.filter((e) => !/GPU stall|willReadFrequently|fonts\.g/.test(e));
+const real = realErrors(errors);
 check(real.length === 0, `aucune erreur console${real.length ? ' : ' + real.slice(0, 5).join(' | ') : ''}`);
 console.log(failed ? `❌ ${failed} vérification(s) en échec` : '✅ Fumée navigateur réussie');
 await done(failed ? 1 : 0);

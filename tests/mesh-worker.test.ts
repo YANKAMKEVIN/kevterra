@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { ChunkRenderer } from '../src/render/chunks';
 import { meshRegion } from '../src/render/mesher';
 import { MeshRequest, MeshResponse, responseTransfer, runMeshJob } from '../src/render/meshJob';
-import { SyncMesher, WorkerLike, WorkerMesher, workerCount } from '../src/render/meshService';
-import { extractRegion } from '../src/render/region';
+import { SyncMesher, WorkerLike, WorkerMesher, compareWithMain, workerCount } from '../src/render/meshService';
+import { PAD, extractRegion, ridx } from '../src/render/region';
 import { B } from '../src/world/blocks';
-import { CHUNK } from '../src/world/constants';
+import { CHUNK, HEIGHT } from '../src/world/constants';
 import { World } from '../src/world/world';
 import { meshPrint } from './mesh-golden';
 
@@ -243,5 +243,25 @@ describe('maillage en worker : cohérence', () => {
     m.submit(m.takeRegion(), () => calls++);
     expect(calls).toBe(1);
     expect(m.mode).toBe('principal');
+  });
+});
+
+describe('auto-contrôle du maillage', () => {
+  it('compareWithMain ne trouve aucun écart avec les workers, et détecte un worker qui triche', async () => {
+    const regions = golden.slice(0, 4).map((g) => extractRegion(world(g.seed), g.cx, g.cz));
+    const { mesher, workers } = pool(2);
+    const auto = setInterval(() => workers.forEach((w) => w.flush()), 1);
+    try {
+      expect(await compareWithMain(mesher, regions)).toBe(0);
+      expect(await compareWithMain(new SyncMesher(), regions)).toBe(0);
+      const liar = new FakeWorker();
+      const real = liar.flush.bind(liar);
+      liar.flush = () => { for (const q of liar.queue) q.region[ridx(PAD + 8, HEIGHT - 1, PAD + 8)] = B.Pierre; return real(); };
+      const bad = new WorkerMesher(() => liar, 1);
+      const t = setInterval(() => liar.flush(), 1);
+      // Un bloc ajouté tout en haut du tronçon dans le worker : le maillage diffère.
+      expect(await compareWithMain(bad, regions)).toBeGreaterThan(0);
+      clearInterval(t);
+    } finally { clearInterval(auto); }
   });
 });

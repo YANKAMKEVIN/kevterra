@@ -3,29 +3,18 @@
  * on vérifie l'état du jeu, la sauvegarde/reprise, l'interface mobile, et on capture des images.
  * Usage : npm run build && npm run e2e  (sortie : captures-e2e/)
  */
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-let pw;
-try { pw = require('playwright'); } catch { pw = require('@playwright/test'); }
-const { chromium, devices } = pw;
+import { closeSoon, devices, launchBrowser, realErrors, startServer } from './navigateur.mjs';
 
 const OUT = process.env.OUT ?? 'captures-e2e';
 const SEED = process.env.SEED ?? '42';
-const PORT = 4179;
 mkdirSync(OUT, { recursive: true });
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
-await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(String(PORT)) && r()));
-const BASE = `http://localhost:${PORT}/`;
+const { server, base: BASE } = await startServer(4179);
 
 const errors = [];
-const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
-if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
-const browser = await chromium.launch(launch);
-const fail = async (msg) => { console.error('ÉCHEC :', msg); await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]); server.kill(); process.exit(1); };
+const browser = await launchBrowser();
+const fail = async (msg) => { console.error('ÉCHEC :', msg); await closeSoon(browser.close()); server.kill(); process.exit(1); };
 
 const watch = (page) => {
   page.on('pageerror', (e) => errors.push(e.message));
@@ -129,7 +118,7 @@ await page.waitForFunction(() => !document.getElementById('chargement'), null, {
 const lit = await app(page, () => window.__kevterra.game.lit.filter(Boolean).length);
 if (lit !== 6) await fail(`reprise : ${lit} phares au lieu de 6`);
 console.log('Reprise OK : 6 phares');
-await Promise.race([ctx.close().catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
+await closeSoon(ctx.close());
 
 // ——— Mobile ———
 const mctx = await browser.newContext({ ...devices['iPhone 13'] });
@@ -147,11 +136,10 @@ await m.waitForTimeout(1500);
 const touch = await m.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache'));
 if (!touch) await fail('commandes tactiles absentes');
 await shot(m, '15_mobile_jeu');
-const closeSoon = (p) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 10000))]);
 await closeSoon(mctx.close());
 await closeSoon(browser.close());
 server.kill();
-const real = errors.filter((e) => !/GPU stall|willReadFrequently|fonts\.g/.test(e));
+const real = realErrors(errors);
 if (real.length) { console.error('Erreurs console :', real.slice(0, 10)); process.exit(1); }
 console.log('✅ Parcours navigateur complet réussi');
 process.exit(0);

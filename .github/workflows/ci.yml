@@ -22,11 +22,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Garde de taille (400 lignes par fichier)
+        run: npm run check:sizes
       - run: npm test
       - run: npm run build
 
   fumee:
-    name: Fumée navigateur (WebGL, mobile, onglet caché, sans stockage)
+    name: Fumée navigateur et performance (WebGL, worker, chargement, mobile, sans stockage)
     needs: verifier
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,6 +42,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run smoke
+      - name: Mesure de performance (génération initiale, images sur 5 s)
+        run: npm run perf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance
+          path: |
+            perf.json
+            captures-e2e/00_chargement.png
 
   parcours:
     name: Parcours complet dans le navigateur

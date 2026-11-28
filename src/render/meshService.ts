@@ -131,3 +131,28 @@ export function createMesher(): Mesher {
     return new SyncMesher();
   }
 }
+
+/**
+ * Vérification en conditions réelles (fumée navigateur) : le service maille chaque région et
+ * on compare, octet pour octet, au maillage du fil principal. Renvoie le nombre d'écarts.
+ */
+export async function compareWithMain(mesher: Mesher, regions: Uint8Array[]): Promise<number> {
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  };
+  let diffs = 0;
+  await Promise.all(regions.map((r) => new Promise<void>((resolve) => {
+    const ref = meshRegion(r);
+    const copy = mesher.takeRegion();
+    copy.set(r);
+    mesher.submit(copy, (m) => {
+      const ok = !!m && (['solid', 'water'] as const).every((k) =>
+        same(m[k].pos, ref[k].pos) && same(m[k].uv, ref[k].uv) && same(m[k].light, ref[k].light) && same(m[k].index, ref[k].index));
+      if (!ok) diffs++;
+      resolve();
+    });
+  })));
+  return diffs;
+}
