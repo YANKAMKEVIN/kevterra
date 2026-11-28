@@ -5,6 +5,8 @@ import { BLOCK_COUNT, B } from '../src/world/blocks';
 import { CHUNK, HEIGHT, idx } from '../src/world/constants';
 import { Generator } from '../src/world/generator';
 import { Terrain } from '../src/world/terrain';
+import { Game, emptyInput } from '../src/game/game';
+import { collides } from '../src/game/physics';
 import { World } from '../src/world/world';
 
 const fingerprint = (c: Uint8Array): string => {
@@ -109,5 +111,25 @@ describe('génération : invariants', () => {
       if (y > 0 && below !== B.Tronc) { trunks++; expect(below).not.toBe(B.Air); }
     }
     expect(trunks).toBeGreaterThan(0);
+  });
+});
+
+describe('apparition du joueur', () => {
+  it('ne l’emprisonne jamais dans le feuillage (bogue : 1 graine sur 4 bloquait le joueur au départ)', () => {
+    for (let s = 0; s < 120; s++) {
+      const g = new Game(s * 7919 + 13);
+      expect(collides(g.world, g.body.x, g.body.y, g.body.z), `graine ${s * 7919 + 13}`).toBe(false);
+    }
+  });
+  it('graine « fumee » (cas réel) : le joueur peut marcher dès le départ', () => {
+    const g = new Game(seedFromText('fumee'));
+    for (let i = 0; i < 120; i++) { const inp = emptyInput(); inp.forward = 1; inp.yaw = Math.floor(i / 30) * Math.PI / 2; g.tick(1 / 60, inp); }
+    expect(g.stats.distance ?? 0).toBeGreaterThan(0.5);
+  });
+  it('la réapparition après un évanouissement ne l’emprisonne pas non plus', () => {
+    const g = new Game(seedFromText('fumee'));
+    g.teleport(500.5, 80, 500.5);
+    g.hurt(100);
+    expect(collides(g.world, g.body.x, g.body.y, g.body.z)).toBe(false);
   });
 });

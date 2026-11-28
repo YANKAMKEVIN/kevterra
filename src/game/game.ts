@@ -17,7 +17,7 @@ import { breakBlock, mineTick } from './mining';
 import { Brume } from './mobs';
 import { moveStep } from './movement';
 import { updateBrumes } from './night';
-import { Body, Hit, EYE_H, raycast } from './physics';
+import { Body, Hit, EYE_H, collides, raycast } from './physics';
 import { ACTE1_PHARES, PHARES, Perk } from './phares';
 import { ALL_QUESTS, CHAPTERS, DEFIS, currentChapter, progress } from './quests';
 
@@ -64,9 +64,19 @@ export class Game {
     this.world = new World(seed);
     this.herd = new Herd(seed);
     const s = this.world.gen.spawn;
-    this.body = { x: s.x + 0.5, y: this.world.surfaceY(s.x, s.z, s.y + 3) + 1, z: s.z + 0.5, vx: 0, vy: 0, vz: 0, onGround: false, inWater: false, headInWater: false };
+    this.body = { x: s.x + 0.5, y: this.standY(s.x, s.z, s.y + 3), z: s.z + 0.5, vx: 0, vy: 0, vz: 0, onGround: false, inWater: false, headInWater: false };
     this.st.peakY = this.body.y;
     this.wasNight = this.isNight();
+  }
+
+  /**
+   * Hauteur où poser le joueur dans la colonne (x, z) : sur le sol, ou plus haut si le
+   * feuillage d'un arbre voisin l'y emprisonnerait (sinon il ne peut plus bouger).
+   */
+  standY(x: number, z: number, fromY: number): number {
+    let y = this.world.surfaceY(x, z, fromY) + 1;
+    while (y < HEIGHT - 2 && collides(this.world, x + 0.5, y, z + 0.5)) y++;
+    return y;
   }
 
   // ————— Temps —————
@@ -290,7 +300,7 @@ export class Game {
       const d = Math.hypot(s.x - this.body.x, s.z - this.body.z);
       if (this.lit[i] && d < bd) { bd = d; best = { x: s.x + 2, y: s.y + 1, z: s.z }; }
     });
-    const y = this.world.surfaceY(best.x, best.z, best.y + 3) + 1;
+    const y = this.standY(best.x, best.z, best.y + 3);
     this.teleport(best.x + 0.5, y, best.z + 0.5);
     this.health = MAX_HEALTH;
     this.brumes = [];
