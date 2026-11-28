@@ -76,7 +76,22 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 #banniere .petit { font-weight: 800; font-size: 18px; margin-top: 6px; text-shadow: 0 2px 4px #000; color: #fff; }
 @keyframes banniere { 0% { opacity: 0; transform: translate(-50%, 12px) scale(0.96); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 #voile { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 50%, rgba(170,20,30,0.55) 100%); opacity: 0; transition: opacity .25s; }
-#chargement { position: fixed; inset: 0; display: grid; place-items: center; z-index: 30; background: #0b0a10; font-family: var(--font-title); font-size: 22px; letter-spacing: .1em; }
+/* ——— Chargement ——— */
+#chargement, #chargement-fin { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px;
+  background: radial-gradient(ellipse at 50% 40%, #1d1626 0%, #0b0a10 75%); transition: opacity .4s ease; }
+#chargement-fin { opacity: 0; pointer-events: none; }
+#chargement .logo { font-family: var(--font-title); font-size: clamp(44px, 9vw, 96px); letter-spacing: 0.04em; line-height: 0.9; text-align: center;
+  background: linear-gradient(180deg, #fff6d8 0%, #ffd27a 45%, #e07a3e 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 5px 0 #3a1f2a) drop-shadow(0 12px 22px rgba(0,0,0,0.5)); }
+#chargement .sous { font-family: var(--font-title); font-size: clamp(15px, 2.6vw, 22px); color: #fff; letter-spacing: 0.3em; text-transform: uppercase; opacity: .9; text-shadow: 0 3px 0 #3a1f2a; margin-top: -4px; text-align: center; }
+#chargement .phares { display: flex; gap: 12px; margin: 6px 0 2px; }
+#chargement .phares i { width: 12px; height: 12px; border-radius: 50%; background: currentColor; opacity: .18; transition: opacity .35s, box-shadow .35s; }
+#chargement .phares i.allume { opacity: 1; box-shadow: 0 0 14px currentColor; animation: luit 2.4s ease-in-out infinite; }
+#chargement .texte { font-weight: 800; font-size: 16px; color: var(--ink); letter-spacing: .02em; }
+#chargement .barre { width: min(320px, 80vw); height: 8px; border-radius: 999px; background: var(--slot); border: 1px solid var(--line); overflow: hidden; }
+#chargement .remplissage { height: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); transform-origin: left; transform: scaleX(0); transition: transform .25s ease-out; box-shadow: 0 0 10px rgba(255,210,122,.5); }
+#chargement .pied { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 12px; color: var(--ink-dim); text-align: center; padding: 0 16px; }
+@media (prefers-reduced-motion: reduce) { #chargement .phares i.allume { animation: none; } #chargement .remplissage { transition: none; } }
 #minage { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); width: 60px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; opacity: 0; }
 #minage i { display: block; height: 100%; background: var(--gold); width: 0; }
 
