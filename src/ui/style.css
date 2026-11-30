@@ -54,6 +54,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 .case .n { position: absolute; right: 4px; bottom: 1px; font-weight: 900; font-size: 13px; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
 .case.sel { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255,210,122,0.25), 0 0 16px rgba(255,210,122,0.35); }
 .case.choisie { border-color: #8fd0ff; }
+/* Clavier : contour net et visible sur tout élément atteint avec Tab. */
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.case:focus-visible { outline-offset: 1px; }
 #vie { position: absolute; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); transform: translateX(-50%); display: flex; gap: 2px; }
 #vie span { width: 18px; height: 16px; background: no-repeat center/contain; }
 #nom-objet { position: absolute; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px); transform: translateX(-50%); font-weight: 800; text-shadow: 0 2px 4px #000; opacity: 0; transition: opacity .3s; }

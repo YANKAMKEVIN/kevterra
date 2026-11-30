@@ -120,6 +120,42 @@ await step('Bureau : démarrage WebGL', async () => {
   await ctx.close();
 });
 
+await step('Clavier : menus parcourables sans souris', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  watch(page, 'clavier');
+  await page.goto(BASE);
+  await page.waitForSelector('#titre');
+  await ready(page);
+  await page.fill('.graine input', 'clavier');
+  await page.click('#b-nouveau');
+  await playing(page);
+  const focus = () => page.evaluate(() => ({ key: document.activeElement?.dataset?.focus ?? document.activeElement?.tagName, label: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent, open: !document.getElementById('menu').classList.contains('cache'), state: window.__kevterra.state }));
+  await page.keyboard.press('KeyE');
+  let f = await focus();
+  check(f.open && f.key === 'onglet-sac', `E ouvre le sac, focus sur l’onglet actif (${f.key})`);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  f = await focus();
+  check(f.open, `Tab parcourt le menu sans le fermer (focus ${f.key})`);
+  // Aller jusqu'à la première case du sac, la choisir au clavier.
+  for (let i = 0; i < 12 && !String(f.key).startsWith('case-'); i++) { await page.keyboard.press('Tab'); f = await focus(); }
+  check(String(f.key).startsWith('case-') && /Case 1 : /.test(f.label), `les cases du sac sont atteignables et annoncées (« ${f.label} »)`);
+  await page.keyboard.press('Enter');
+  const picked = await page.evaluate(() => ({ pressed: document.activeElement?.getAttribute('aria-pressed'), key: document.activeElement?.dataset.focus }));
+  check(picked.key === f.key, `après Entrée, le focus reste sur la même case (${picked.key}, aria-pressed=${picked.pressed})`);
+  await page.keyboard.press('Escape');
+  f = await focus();
+  check(!f.open && f.state === 'jeu', `Échap referme le menu et rend la main au jeu (état ${f.state})`);
+  await page.keyboard.press('Escape');
+  f = await focus();
+  check(f.state === 'pause' && /Reprendre/.test(f.label ?? ''), `Échap en jeu : pause, focus sur « Reprendre » (${f.label})`);
+  await page.keyboard.press('Enter');
+  f = await focus();
+  check(f.state === 'jeu', `Entrée sur « Reprendre » relance la partie (état ${f.state})`);
+  await ctx.close();
+});
+
 await step('Mobile (iPhone 13, DPR 3)', async () => {
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
   const page = await ctx.newPage();

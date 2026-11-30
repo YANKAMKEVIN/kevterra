@@ -150,7 +150,11 @@ class App {
   toggleMenu(name: 'sac' | 'carnet' | 'carte' | 'pause'): void {
     if (this.state === 'jeu') {
       this.controls.releasePointer();
-      if (name === 'pause') { this.state = 'pause'; this.setOverlay(pauseScreen({ onResume: () => this.resume(), onMenu: (t) => this.openTab(t), onQuit: () => this.quitToTitle() })); }
+      if (name === 'pause') {
+        this.state = 'pause';
+        this.setOverlay(pauseScreen({ onResume: () => this.resume(), onMenu: (t) => this.openTab(t), onQuit: () => this.quitToTitle() }));
+        this.overlay?.querySelector('button')?.focus(); // clavier : « Reprendre » d'emblée
+      }
       else this.openTab(name === 'sac' ? 'sac' : name);
       this.save();
     } else if (this.state === 'menu' || this.state === 'pause') {

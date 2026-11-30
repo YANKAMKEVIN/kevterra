@@ -56,7 +56,8 @@ export class Controls {
     if (!down) return;
     if (k === 'Escape') { this.hooks.onMenu('pause'); return; }
     if (!this.hooks.isPlaying()) {
-      if (k === 'KeyE' || k === 'KeyJ' || k === 'KeyM' || k === 'Tab') this.hooks.onMenu('pause');
+      // Menu ouvert : E, J ou M le referment. Pas Tab, qui sert à passer d'un bouton à l'autre au clavier.
+      if (k === 'KeyE' || k === 'KeyJ' || k === 'KeyM') this.hooks.onMenu('pause');
       return;
     }
     if (k === 'KeyE' || k === 'Tab') { e.preventDefault(); this.hooks.onMenu('sac'); }

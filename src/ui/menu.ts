@@ -35,7 +35,10 @@ export class Menu {
   chestKey: string | null = null;
 
   constructor(private g: Game, public opts: Options, private hooks: MenuHooks) {
-    this.root = h('div', { class: 'ecran cache', id: 'menu' }, h('div', { class: 'fenetre' }, this.tabsEl, this.body));
+    this.tabsEl.setAttribute('role', 'tablist');
+    this.body.setAttribute('role', 'tabpanel');
+    this.root = h('div', { class: 'ecran cache', id: 'menu', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Menu du jeu' },
+      h('div', { class: 'fenetre' }, this.tabsEl, this.body));
     this.root.addEventListener('pointerdown', (e) => { if (e.target === this.root) hooks.onClose(); });
   }
 
@@ -46,8 +49,18 @@ export class Menu {
     if (tab !== 'coffre') this.chestKey = null;
     this.tab = tab;
     this.picked = -1;
+    const opening = !this.open;
     this.root.classList.remove('cache');
     this.render();
+    // Clavier : à l'ouverture, le focus va sur l'onglet actif (Tab parcourt ensuite le menu).
+    if (opening) this.focusKey(`onglet-${tab}`);
+  }
+
+  /** Remet le focus sur l'élément marqué `data-focus=key` (sinon l'onglet actif). */
+  private focusKey(key: string | null): void {
+    const sel = (k: string) => this.root.querySelector<HTMLElement>(`[data-focus="${k}"]:not([disabled])`);
+    const el = (key ? sel(key) : null) ?? sel(`onglet-${this.tab}`);
+    el?.focus();
   }
   hide(): void { this.root.classList.add('cache'); }
 
@@ -55,12 +68,21 @@ export class Menu {
   captureMap(): void { this.map.capture(this.g); }
 
   render(): void {
+    // Le contenu est reconstruit : on retient l'élément qui avait le focus pour le lui rendre.
+    const active = document.activeElement as HTMLElement | null;
+    const had = active && this.root.contains(active) ? active.dataset.focus ?? '' : null;
+    this.build();
+    if (had !== null) this.focusKey(had);
+  }
+
+  private build(): void {
     clear(this.tabsEl);
     const tabs: [Tab, string][] = this.chestKey ? [['coffre', 'Coffre'], ...TABS] : TABS;
     for (const [k, label] of tabs) {
-      this.tabsEl.append(h('button', { class: k === this.tab ? 'actif' : '', text: label, onclick: () => { this.hooks.sound(); this.show(k); } }));
+      this.tabsEl.append(h('button', { class: k === this.tab ? 'actif' : '', role: 'tab', 'aria-selected': String(k === this.tab), 'data-focus': `onglet-${k}`,
+        text: label, onclick: () => { this.hooks.sound(); this.show(k); } }));
     }
-    this.tabsEl.append(h('button', { class: 'fermer', 'aria-label': 'Fermer', text: '✕', onclick: () => this.hooks.onClose() }));
+    this.tabsEl.append(h('button', { class: 'fermer', 'aria-label': 'Fermer', 'data-focus': 'fermer', text: '✕', onclick: () => this.hooks.onClose() }));
     clear(this.body);
     if (this.tab === 'sac') this.renderSac();
     else if (this.tab === 'artisanat') this.renderCraft();
@@ -74,16 +96,16 @@ export class Menu {
     const s = this.g.inv.slots[i];
     const c = h('div', { class: `case${i === this.picked ? ' choisie' : ''}${i === this.g.selected ? ' sel' : ''}` });
     if (s) {
-      c.append(h('img', { src: iconURL(s.item), alt: item(s.item).nom, title: item(s.item).nom }));
+      c.append(h('img', { src: iconURL(s.item), alt: '', title: item(s.item).nom }));
       if (s.n > 1) c.append(h('span', { class: 'n', text: s.n }));
     }
-    c.addEventListener('pointerdown', () => {
+    const label = `Case ${i + 1} : ${s ? `${item(s.item).nom}${s.n > 1 ? ` ×${s.n}` : ''}` : 'vide'}`;
+    return activable(c, `case-${i}`, label, i === this.picked, () => {
       this.hooks.sound();
       if (this.picked < 0) { if (s) this.picked = i; }
       else { this.g.inv.swap(this.picked, i); this.picked = -1; }
       this.render();
     });
-    return c;
   }
 
   private renderSac(): void {
@@ -106,19 +128,19 @@ export class Menu {
     const c = this.chestKey ? this.g.chests.get(this.chestKey) : null;
     if (!c || !this.chestKey) { this.show('sac'); return; }
     const key = this.chestKey;
-    const cell = (s: { item: string; n: number } | null, onTap: () => void) => {
+    const cell = (s: { item: string; n: number } | null, focus: string, where: string, onTap: () => void) => {
       const el = h('div', { class: 'case' });
       if (s) {
-        el.append(h('img', { src: iconURL(s.item), alt: item(s.item).nom, title: item(s.item).nom }));
+        el.append(h('img', { src: iconURL(s.item), alt: '', title: item(s.item).nom }));
         if (s.n > 1) el.append(h('span', { class: 'n', text: s.n }));
       }
-      el.addEventListener('pointerdown', () => { if (s) { this.hooks.sound(); onTap(); this.render(); } });
-      return el;
+      const label = `${where} : ${s ? `${item(s.item).nom}${s.n > 1 ? ` ×${s.n}` : ''}` : 'vide'}`;
+      return activable(el, focus, label, false, () => { if (s) { this.hooks.sound(); onTap(); this.render(); } });
     };
     const top = h('div', { class: 'grille rapide' });
-    c.forEach((s, i) => top.append(cell(s, () => this.g.transfer(key, true, i))));
+    c.forEach((s, i) => top.append(cell(s, `coffre-${i}`, `Coffre, case ${i + 1}`, () => this.g.transfer(key, true, i))));
     const bag = h('div', { class: 'grille' });
-    this.g.inv.slots.forEach((s, i) => bag.append(cell(s, () => this.g.transfer(key, false, i))));
+    this.g.inv.slots.forEach((s, i) => bag.append(cell(s, `case-${i}`, `Sac, case ${i + 1}`, () => this.g.transfer(key, false, i))));
     this.body.append(top, bag, h('div', { class: 'infos', text: 'Touche une pile pour la faire passer du coffre au sac, ou l’inverse.' }));
   }
 
@@ -140,7 +162,8 @@ export class Menu {
       list.append(h('div', { class: `recette ${ok ? 'ok' : 'non'}` },
         h('img', { src: iconURL(r.out) }),
         h('div', { class: 'txt' }, h('div', { class: 't' }, `${item(r.out).nom}${r.n > 1 ? ` ×${r.n}` : ''} `, station ? h('span', { class: 'badge', text: station }) : null), ing),
-        h('button', { class: 'btn petit or', text: 'Créer', disabled: !ok, onclick: () => { this.hooks.onCraft(r); this.render(); } })));
+        h('button', { class: 'btn petit or', text: 'Créer', 'aria-label': `Créer : ${item(r.out).nom}`, 'data-focus': `creer-${r.out}`, disabled: !ok,
+          onclick: () => { this.hooks.onCraft(r); this.render(); } })));
     }
     this.body.append(head, list);
   }
@@ -202,4 +225,23 @@ export class Menu {
       h('div', { class: 'aide', html: '<kbd>ZQSD</kbd>/<kbd>WASD</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>Maj</kbd> courir · clic gauche miner/frapper · clic droit ou <kbd>F</kbd> poser/utiliser · <kbd>1-9</kbd> barre · <kbd>E</kbd> sac · <kbd>J</kbd> carnet · <kbd>M</kbd> carte · <kbd>Échap</kbd> pause' }),
       h('button', { class: 'btn', text: 'Sauvegarder et revenir au titre', onclick: () => this.hooks.onQuit() })));
   }
+}
+
+/**
+ * Case d'inventaire utilisable au doigt (appui immédiat) et au clavier (Tab puis Entrée ou Espace),
+ * annoncée aux lecteurs d'écran avec son contenu.
+ */
+function activable(el: HTMLElement, focus: string, label: string, pressed: boolean, act: () => void): HTMLElement {
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', label);
+  el.setAttribute('aria-pressed', String(pressed));
+  el.dataset.focus = focus;
+  el.addEventListener('pointerdown', act);
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    act();
+  });
+  return el;
 }
