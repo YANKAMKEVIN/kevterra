@@ -45,7 +45,8 @@ let error = null;
 try {
   const t0 = Date.now();
   const page = await launch(APK);
-  await until(page, 'le jeu démarre', () => window.__kevterra?.state === 'titre' && !!document.querySelector('#b-nouveau'), 90000);
+  // Le titre s'affiche sous l'écran de chargement, qui reste tant que le paysage se construit.
+  await until(page, 'le jeu démarre', () => window.__kevterra?.state === 'titre' && !!document.querySelector('#b-nouveau') && !document.getElementById('chargement'), 120000);
   check(true, `appli ouverte et écran titre affiché en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   // Charge les polices depuis les fichiers de l'appli (elles ne sont lues qu'à leur premier usage).
   await page.evaluate(() => Promise.all(['400 20px "Lilita One"', '800 20px Nunito'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready)).catch(() => {});
