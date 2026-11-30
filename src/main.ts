@@ -96,8 +96,12 @@ class App {
         if (a === 'fin') { this.setOverlay(null); this.state = 'jeu'; }
         else this.toggleMenu('pause');
       },
-      // Sauvegarde et son coupé passent déjà par visibilitychange ; au retour, la pause attend.
-      veille: (active) => { if (active && this.state === 'jeu') this.toggleMenu('pause'); },
+      // La WebView ne prévient pas toujours la page (visibilitychange) : on applique la même chose
+      // qu'un onglet caché (sauvegarde, son coupé, boucle figée), et la pause attend au retour.
+      veille: (active) => {
+        if (active && this.state === 'jeu') this.toggleMenu('pause');
+        this.onVisibility(active);
+      },
     });
   }
 
