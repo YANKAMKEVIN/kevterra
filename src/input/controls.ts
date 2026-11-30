@@ -20,6 +20,12 @@ export class Controls {
   private touchMove = { x: 0, y: 0 };
   private touchMine = false;
   private touchJump = false;
+  /**
+   * Appuis brefs mémorisés jusqu'à la lecture suivante : un tapotement (ou un clic) plus court
+   * qu'une image n'est jamais perdu, même quand l'appareil rame.
+   */
+  private jumpPulse = false;
+  private minePulse = false;
   private touchLayer: HTMLElement | null = null;
 
   constructor(canvas: HTMLCanvasElement, private hooks: ControlHooks) {
@@ -29,7 +35,7 @@ export class Controls {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.hooks.isPlaying() || this.touch) return;
       if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
-      if (e.button === 0) this.mouseMine = true;
+      if (e.button === 0) { this.mouseMine = true; this.minePulse = true; }
       if (e.button === 2) this.usePulse = true;
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseMine = false; });
@@ -54,6 +60,7 @@ export class Controls {
     const k = e.code;
     if (down) this.keys.add(k); else this.keys.delete(k);
     if (!down) return;
+    if (k === 'Space' && this.hooks.isPlaying()) this.jumpPulse = true;
     if (k === 'Escape') { this.hooks.onMenu('pause'); return; }
     if (!this.hooks.isPlaying()) {
       // Menu ouvert : E, J ou M le referment. Pas Tab, qui sert à passer d'un bouton à l'autre au clavier.
@@ -72,6 +79,8 @@ export class Controls {
     if (document.pointerLockElement) document.exitPointerLock?.();
     this.keys.clear();
     this.mouseMine = false;
+    this.jumpPulse = false;
+    this.minePulse = false;
   }
 
   read(): Input {
@@ -80,9 +89,11 @@ export class Controls {
     i.forward = (kd('KeyW', 'ArrowUp') ? 1 : 0) - (kd('KeyS', 'ArrowDown') ? 1 : 0) + this.touchMove.y;
     i.strafe = (kd('KeyD', 'ArrowRight') ? 1 : 0) - (kd('KeyA', 'ArrowLeft') ? 1 : 0) + this.touchMove.x;
     // Claviers AZERTY : event.code suit la position physique, donc ZQSD = KeyW/KeyA/KeyS/KeyD.
-    i.jump = kd('Space') || this.touchJump;
+    i.jump = kd('Space') || this.touchJump || this.jumpPulse;
     i.sprint = kd('ShiftLeft', 'ShiftRight', 'ControlLeft') || Math.hypot(this.touchMove.x, this.touchMove.y) > 0.95;
-    i.mine = this.mouseMine || this.touchMine;
+    i.mine = this.mouseMine || this.touchMine || this.minePulse;
+    this.jumpPulse = false;
+    this.minePulse = false;
     i.use = this.usePulse;
     this.usePulse = false;
     i.yaw = this.yaw;
@@ -144,8 +155,8 @@ export class Controls {
       el.addEventListener('pointerup', up);
       el.addEventListener('pointercancel', up);
     };
-    hold(sauter, (v) => { this.touchJump = v; });
-    hold(miner, (v) => { this.touchMine = v; });
+    hold(sauter, (v) => { this.touchJump = v; if (v) this.jumpPulse = true; });
+    hold(miner, (v) => { this.touchMine = v; if (v) this.minePulse = true; });
     poser.addEventListener('pointerdown', (e) => { e.preventDefault(); this.usePulse = true; });
     sac.addEventListener('pointerdown', () => this.hooks.onMenu('sac'));
     pause.addEventListener('pointerdown', () => this.hooks.onMenu('pause'));

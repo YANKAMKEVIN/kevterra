@@ -171,6 +171,18 @@ await step('Mobile (iPhone 13, DPR 3)', async () => {
   await playing(page);
   const touch = await page.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache'));
   check(touch, 'commandes tactiles affichées');
+  // Tapotement bref sur SAUTER (appui et relâchement immédiats) : le saut n'est pas perdu.
+  await page.waitForTimeout(1500);
+  const box = await page.locator('#t-sauter').boundingBox();
+  await page.evaluate(() => {
+    const g = window.__kevterra.game; window.__saut = { y0: g.body.y, max: g.body.y, sol: g.body.onGround };
+    const t = () => { window.__saut.max = Math.max(window.__saut.max, g.body.y); requestAnimationFrame(t); };
+    requestAnimationFrame(t);
+  });
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  const saut = await page.evaluate(() => window.__saut);
+  check(saut.max - saut.y0 > 0.3, `un tapotement bref sur SAUTER fait sauter (+${(saut.max - saut.y0).toFixed(2)} m, au sol au départ : ${saut.sol})`);
   await ctx.close();
 });
 
