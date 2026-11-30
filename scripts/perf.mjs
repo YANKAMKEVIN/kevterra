@@ -16,7 +16,7 @@ const SEUILS = {
 };
 const RUNS = Number(process.env.PERF_RUNS ?? 2);
 
-const { server, base } = await startServer(4183);
+const { server, base } = await startServer();
 const browser = await launchBrowser();
 const errors = [];
 const results = [];

@@ -50,10 +50,16 @@ export function handleEvents(app: EventHost, evs: GameEvent[]): void {
       case 'lainard': renderer.fx.burst(e.x - 0.5, e.y + 0.6, e.z - 0.5, B.Laine); audio.play('bele', 0.9 + Math.random() * 0.3); break;
       case 'end': case 'finale': {
         const finale = e.t === 'finale';
+        const g = app.game;
         setTimeout(() => {
+          // Entre-temps, le joueur a pu revenir au titre ou changer de monde : pas de bilan hors de la partie.
+          if (app.game !== g || app.state === 'titre') return;
           app.controls.releasePointer();
+          app.menu.hide();
           app.state = 'fin';
-          app.setOverlay(endScreen(app.game, app.playSeconds, () => { app.setOverlay(null); app.state = 'jeu'; }, finale));
+          const ecran = endScreen(app.game, app.playSeconds, () => { app.setOverlay(null); app.state = 'jeu'; }, finale);
+          app.setOverlay(ecran);
+          ecran.querySelector<HTMLElement>('.btn')?.focus(); // clavier et manette : « Continuer à bâtir » d'emblée
         }, 4500);
         break;
       }

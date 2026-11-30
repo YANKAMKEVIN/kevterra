@@ -9,7 +9,7 @@ import { closeSoon, devices, launchBrowser, realErrors, startServer } from './na
 
 const OUT = process.env.OUT ?? 'captures-e2e';
 mkdirSync(OUT, { recursive: true });
-const { server, base: BASE } = await startServer(4181);
+const { server, base: BASE } = await startServer();
 const browser = await launchBrowser();
 const errors = [];
 let failed = 0;

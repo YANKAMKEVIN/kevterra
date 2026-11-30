@@ -64,6 +64,18 @@ export class Menu {
   }
   hide(): void { this.root.classList.add('cache'); }
 
+  private tabs(): [Tab, string][] { return this.chestKey ? [['coffre', 'Coffre'], ...TABS] : TABS; }
+
+  /** Onglet précédent ou suivant, en boucle (LB/RB à la manette) ; le focus suit l'onglet. */
+  nextTab(delta: number): void {
+    const tabs = this.tabs();
+    const i = tabs.findIndex(([k]) => k === this.tab);
+    const k = tabs[(i + delta + tabs.length) % tabs.length][0];
+    this.hooks.sound();
+    this.show(k);
+    this.focusKey(`onglet-${k}`);
+  }
+
   /** Capture la carte en tâche de fond (appelé régulièrement). */
   captureMap(): void { this.map.capture(this.g); }
 
@@ -77,8 +89,7 @@ export class Menu {
 
   private build(): void {
     clear(this.tabsEl);
-    const tabs: [Tab, string][] = this.chestKey ? [['coffre', 'Coffre'], ...TABS] : TABS;
-    for (const [k, label] of tabs) {
+    for (const [k, label] of this.tabs()) {
       this.tabsEl.append(h('button', { class: k === this.tab ? 'actif' : '', role: 'tab', 'aria-selected': String(k === this.tab), 'data-focus': `onglet-${k}`,
         text: label, onclick: () => { this.hooks.sound(); this.show(k); } }));
     }
@@ -222,7 +233,8 @@ export class Menu {
       range('Volume', 'volume', 0, 1, 0.05, (v) => `${Math.round(v * 100)} %`),
       range('Musique', 'music', 0, 1, 0.05, (v) => `${Math.round(v * 100)} %`),
       h('label', { class: 'ligne' }, h('span', { text: 'Saut automatique' }), aj),
-      h('div', { class: 'aide', html: '<kbd>ZQSD</kbd>/<kbd>WASD</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>Maj</kbd> courir · clic gauche miner/frapper · clic droit ou <kbd>F</kbd> poser/utiliser · <kbd>1-9</kbd> barre · <kbd>E</kbd> sac · <kbd>J</kbd> carnet · <kbd>M</kbd> carte · <kbd>Échap</kbd> pause' }),
+      h('div', { class: 'aide', html: '<kbd>ZQSD</kbd>/<kbd>WASD</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>Maj</kbd> courir · clic gauche miner/frapper · clic droit ou <kbd>F</kbd> poser/utiliser · <kbd>1-9</kbd> barre · <kbd>E</kbd> sac · <kbd>J</kbd> carnet · <kbd>M</kbd> carte · <kbd>Échap</kbd> pause · flèches : se déplacer dans les menus' }),
+      h('div', { class: 'aide', html: 'Manette : sticks marcher et regarder · <kbd>A</kbd> sauter · <kbd>RT</kbd> miner · <kbd>LT</kbd> poser · <kbd>LB</kbd>/<kbd>RB</kbd> barre · <kbd>Y</kbd> sac · <kbd>Start</kbd> pause · menus : croix, <kbd>A</kbd> valider, <kbd>B</kbd> fermer' }),
       h('button', { class: 'btn', text: 'Sauvegarder et revenir au titre', onclick: () => this.hooks.onQuit() })));
   }
 }
