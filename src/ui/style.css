@@ -36,7 +36,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 .btn:hover { background: var(--panel-2); transform: translateY(-1px); }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
 .btn.or { background: linear-gradient(180deg, #ffd27a, #e0a43e); color: #2a1a10; border-color: #fff0c4; }
-.btn.petit { padding: 9px 12px; font-size: 14px; }
+.btn.petit { padding: 9px 12px; font-size: 14px; min-height: 44px; }
 .btn[disabled] { opacity: 0.4; pointer-events: none; }
 .graine { display: flex; gap: 8px; }
 .graine input { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--slot); color: var(--ink); font: inherit; font-weight: 700; }
@@ -102,7 +102,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 .ecran { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(8, 6, 12, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); padding: 12px; }
 .fenetre { width: min(920px, 100%); max-height: min(640px, calc(100vh - 24px)); display: flex; flex-direction: column; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,0.5); overflow: hidden; }
 .onglets { display: flex; gap: 4px; padding: 10px 10px 0; flex-wrap: wrap; align-items: center; }
-.onglets button { padding: 10px 16px; border-radius: 12px 12px 0 0; font-weight: 800; color: var(--ink-dim); }
+.onglets button { min-height: 44px; padding: 10px 16px; border-radius: 12px 12px 0 0; font-weight: 800; color: var(--ink-dim); }
 .onglets button.actif { background: var(--panel-2); color: var(--gold); }
 .onglets .fermer { margin-left: auto; font-size: 22px; padding: 6px 14px; }
 .contenu { background: var(--panel-2); padding: 14px; overflow: auto; flex: 1; }
@@ -181,4 +181,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   #vie span { width: 14px; height: 13px; }
   #vie { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px); }
   .tactile-on #barre { bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+/* Téléphone couché : la place suffit pour des cases d'au moins 44 px, au doigt (barre rapide et sac). */
+@media (max-width: 760px) and (min-width: 500px) {
+  #barre .case, .grille .case { width: 44px; height: 44px; }
+  #barre .case img, .grille .case img { width: 34px; height: 34px; }
+  .grille { grid-template-columns: repeat(9, 44px); }
 }
