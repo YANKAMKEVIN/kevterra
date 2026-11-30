@@ -23,18 +23,21 @@ L'archipel s'est éteint : les cinq phares qui repoussaient les brumes ne brille
 
 ## Commandes
 
-| Action | Clavier / souris | Tactile |
-|---|---|---|
-| Se déplacer | ZQSD ou WASD, flèches | Joystick |
-| Regarder | Souris (clic pour capturer) | Glisser à droite |
-| Sauter / nager | Espace | SAUTER |
-| Courir | Maj | Joystick poussé à fond |
-| Miner / frapper | Clic gauche maintenu | MINER (maintenu) |
-| Poser / utiliser / manger | Clic droit ou F | POSER |
-| Barre rapide | 1-9, molette | Toucher la case |
-| Sac, artisanat | E | 🎒 |
-| Carnet / carte | J / M | ☰ puis onglets |
-| Pause | Échap | ☰ |
+| Action | Clavier / souris | Manette | Tactile |
+|---|---|---|---|
+| Se déplacer | ZQSD ou WASD, flèches | Stick gauche | Joystick |
+| Regarder | Souris (clic pour capturer) | Stick droit | Glisser à droite |
+| Sauter / nager | Espace | A | SAUTER |
+| Courir | Maj | Stick gauche à fond ou L3 | Joystick poussé à fond |
+| Miner / frapper | Clic gauche maintenu | RT | MINER (maintenu) |
+| Poser / utiliser / manger | Clic droit ou F | LT ou X | POSER |
+| Barre rapide | 1-9, molette | LB / RB, croix gauche / droite | Toucher la case |
+| Sac, artisanat | E | Y | 🎒 |
+| Carnet / carte | J / M | Retour / croix haut | ☰ puis onglets |
+| Pause | Échap | Start | ☰ |
+| Dans les menus | Tab ou flèches, Entrée, Échap | Croix ou stick, A valider, B fermer, LB / RB onglets | Toucher |
+
+Une touche maintenue n'ouvre et ne referme pas un menu en boucle ; le bouton de manette qui ferme un menu n'agit pas en jeu tant qu'il n'est pas relâché ; si le navigateur libère la souris (Échap, autre fenêtre), la partie se met en pause.
 
 ## Appli Android
 
@@ -52,6 +55,7 @@ La CI (`.github/workflows/android.yml`) construit l’APK, le fait jouer au doig
 npm ci
 npm run dev          # serveur de développement
 npm run ci           # types + lint + taille + tests + build (identique à la CI)
+npm run build && npm run commandes # manette simulée, clavier (touches maintenues, flèches, pointeur), écran de fin, cibles de 44 px au doigt
 npm run build && npm run smoke # fumée navigateur (~1 min) : WebGL, worker de maillage, chargement, marche, onglet caché, mobile, sans stockage
 npm run build && npm run perf  # mesure de performance (génération, temps JS par image, images sur 5 s) → perf.json
 npm run check:sizes  # garde de taille : aucun fichier de code au-delà de 400 lignes
@@ -60,7 +64,7 @@ npm run build:single # version un seul fichier HTML (dist-single/index.html), wo
 npm run build:single && npm run smoke:single   # cette version ouverte en local (file://), sans serveur
 ```
 
-Les scripts navigateur (fumée, perf, parcours) acceptent `PORT=…` pour choisir le port du serveur de prévisualisation. La génération des tronçons et leur maillage tournent dans des Web Workers (aussi dans la version un seul fichier ouverte en local) ; si le navigateur n'en fournit pas ou qu'un worker tombe, le jeu repasse proprement sur le fil principal.
+Les scripts navigateur (fumée, commandes, perf, parcours) tirent un port au hasard entre 5200 et 5999 (ou `PORT=…`), ne réutilisent jamais un serveur existant et vérifient que la page servie est bien KEVTERRA. La génération des tronçons et leur maillage tournent dans des Web Workers (aussi dans la version un seul fichier ouverte en local) ; si le navigateur n'en fournit pas ou qu'un worker tombe, le jeu repasse proprement sur le fil principal.
 
 ### Architecture
 
@@ -83,13 +87,14 @@ La simulation (`src/game`) ne dépend ni du DOM ni de Three.js : les tests, le b
 ### Qualité
 
 - TypeScript strict, ESLint ; garde de taille bloquante en CI (400 lignes par fichier, `scripts/check-sizes.mjs`).
-- 207 tests Vitest : maillage en worker identique octet pour octet au maillage d'origine (empreintes figées sur 4 graines, workers simulés avec transfert, panne de worker), génération des tronçons en worker identique au fil principal (4 graines, le fil principal ne génère plus rien, panne en pleine génération, bloc posé pendant une génération), génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
+- 230 tests Vitest : manette (zone morte, regard, appuis, menus, répétition, bouton absorbé à la fermeture d'un menu, débranchement) et navigation par flèches (case voisine), maillage en worker identique octet pour octet au maillage d'origine (empreintes figées sur 4 graines, workers simulés avec transfert, panne de worker), génération des tronçons en worker identique au fil principal (4 graines, le fil principal ne génère plus rien, panne en pleine génération, bloc posé pendant une génération), génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
 - Fumée navigateur (`scripts/smoke.mjs`) : contexte WebGL actif et image non vide, maillage et génération dans un vrai Web Worker comparés au fil principal, écran de chargement qui avance puis disparaît, marche au clavier, onglet caché (boucle figée + sauvegarde), aucun remaillage à l'arrêt, menus parcourus au clavier seul (Tab, Entrée, Échap), résolution plafonnée sur iPhone, tapotement bref sur SAUTER, démarrage sans localStorage, repli sans worker ou avec un worker qui ne se charge pas, zéro erreur console.
+- Commandes (`scripts/commandes.mjs`) : manette simulée (titre, marche, regard, saut, barre rapide, sac à la croix, onglets, pause, curseur des options, aucun saut parasite en refermant un menu), clavier (touche maintenue, flèches dans le sac, pointeur libéré → pause), écran de fin (focus, Échap, annulé après retour au titre), cibles d'au moins 44 px sur iPhone SE et Pixel 7 couchés.
 - Version un seul fichier (`scripts/single.mjs`) : ouverte en `file://`, le worker embarqué démarre, génère et maille à l'identique, une partie se lance.
 - Parcours navigateur (`scripts/e2e.mjs`) : le bot termine les deux actes dans Chromium, puis on vérifie la reprise de sauvegarde et l'interface mobile tactile.
 - Mesure de performance (`scripts/perf.mjs`) : génération initiale, temps JS par image, images sur 5 s de marche, avec des seuils larges qui bloquent une régression grossière.
 - CI GitHub Actions bloquante (types, lint, taille, tests, build → fumée + version un seul fichier + performance → parcours navigateur) puis déploiement GitHub Pages.
-- Non vérifié automatiquement : un vrai téléphone (la fumée simule un iPhone dans Chromium, rendu logiciel), Safari et Firefox.
+- Non vérifié automatiquement : un vrai téléphone (la fumée simule un iPhone dans Chromium, rendu logiciel), une vraie manette (simulée dans les tests : disposition « standard » de l'API Gamepad), Safari et Firefox.
 
 ### Performances mobiles
 
@@ -103,3 +108,9 @@ La simulation (`src/game`) ne dépend ni du DOM ni de Three.js : les tests, le b
 ### Sauvegarde
 
 Stockée dans `localStorage` (`kevterra.monde` + `kevterra.monde.secours`), automatique toutes les 30 s, à la mise en arrière-plan et à chaque phare. Seules les modifications du joueur sont enregistrées (le monde se régénère depuis la graine).
+
+## À décider par Kevin
+
+- **Téléphone debout** : les 9 colonnes du sac et de la barre rapide ne tiennent pas en 44 px sur un écran de 375 px de large (cases de 36 px). Garder 9 colonnes un peu petites, ou passer le sac en 6 colonnes debout ?
+- **Jouer au clavier seul** (sans souris) : regarder et miner demandent la souris. Ajouter des touches (par exemple I J K L pour regarder, une touche pour miner) ?
+- **Disposition de la manette** : celle choisie suit les jeux de construction habituels (RT miner, LT poser, Y sac, Start pause). À ajuster si tu préfères une autre disposition.

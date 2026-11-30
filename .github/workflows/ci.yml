@@ -28,7 +28,7 @@ jobs:
       - run: npm run build
 
   fumee:
-    name: Fumée navigateur et performance (WebGL, worker, chargement, mobile, sans stockage)
+    name: Fumée navigateur, commandes et performance (WebGL, worker, chargement, manette, mobile, sans stockage)
     needs: verifier
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -42,6 +42,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run smoke
+      - name: Commandes (manette simulée, clavier, écran de fin, cibles de 44 px au doigt)
+        run: npm run commandes
       - name: Version un seul fichier ouverte en local (file://)
         run: npm run build:single && npm run smoke:single
       - name: Mesure de performance (génération initiale, images sur 5 s)
