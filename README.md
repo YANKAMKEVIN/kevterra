@@ -36,6 +36,16 @@ L'archipel s'est éteint : les cinq phares qui repoussaient les brumes ne brille
 | Carnet / carte | J / M | ☰ puis onglets |
 | Pause | Échap | ☰ |
 
+## Appli Android
+
+APK installable (Capacitor), plein écran, icône et écran de démarrage tirés du paysage de l’écran titre. L’APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevterra/releases/latest/download/kevterra.apk> (l’ouvrir, puis autoriser l’installation).
+
+- Bouton retour, comme Échap : en jeu il ouvre la pause, dans un menu (sac, carnet, carte, coffre, options, pause) il le referme, sur le bilan de fin il revient au monde ; au titre, il quitte l’appli.
+- Quand l’appli passe derrière, le monde est enregistré, le son se coupe et la pause attend au retour.
+- Tout est embarqué, polices comprises : l’appli marche hors ligne.
+
+La CI (`.github/workflows/android.yml`) construit l’APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : options, nouveau monde, joystick, minage, sac, pause, arrière-plan, paysage) puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
 ## Développement
 
 ```bash

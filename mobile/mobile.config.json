@@ -1,0 +1,8 @@
+{
+  "$comment": "Kit mobile : source de l'icône = le paysage voxel de l'écran titre (dessiné par le jeu, capturé une fois dans mobile/icone-source.webp), recadré sur la cascade et les sapins au pied du sommet. appId et nom : capacitor.config.json.",
+  "icon": {
+    "background": "mobile/icone-source.webp",
+    "backgroundCrop": { "left": 264, "top": 200, "width": 760, "height": 760 },
+    "color": "#0b0a10"
+  }
+}
