@@ -188,3 +188,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   #barre .case img, .grille .case img { width: 34px; height: 34px; }
   .grille { grid-template-columns: repeat(9, 44px); }
 }
+/* Téléphone couché (écran bas) : le suivi des objectifs passe en haut au centre, hors des boutons MINER et POSER. */
+@media (max-height: 450px) {
+  .tactile-on #suivi { top: max(8px, env(safe-area-inset-top)); right: auto; left: 50%; transform: translateX(-50%); width: min(230px, calc(100vw - 2 * 150px)); }
+  .tactile-on #toasts { top: 124px; }
+}

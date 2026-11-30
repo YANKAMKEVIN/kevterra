@@ -247,6 +247,17 @@ for (const [label, device] of [['iPhone SE couché', { ...devices['iPhone SE'], 
       .filter((r) => r.w > 0 && (r.w < 44 || r.h < 44)), sel);
     let bad = await small('#tactile .tbtn, #barre .case');
     check(bad.length === 0, `commandes de jeu et barre rapide${bad.length ? ' : ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
+    // Rien ne se recouvre : suivi des objectifs, boussole, boutons, joystick et barre rapide.
+    const overlaps = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('#suivi, #haut, #barre, #joy, #tactile .tbtn')].filter((e) => e.getClientRects().length);
+      const out = [];
+      for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+        const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${els[i].id} × ${els[j].id}`);
+      }
+      return out;
+    });
+    check(overlaps.length === 0, `aucun élément de l’écran de jeu n’en recouvre un autre${overlaps.length ? ' : ' + overlaps.join(', ') : ''}`);
     await page.tap('#t-sac');
     await page.waitForFunction(() => window.__kevterra.state === 'menu');
     bad = await small('#menu button, #menu [role=button]');
