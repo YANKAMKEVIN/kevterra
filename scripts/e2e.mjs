@@ -10,7 +10,7 @@ const OUT = process.env.OUT ?? 'captures-e2e';
 const SEED = process.env.SEED ?? '42';
 mkdirSync(OUT, { recursive: true });
 
-const { server, base: BASE } = await startServer(4179);
+const { server, base: BASE } = await startServer();
 
 const errors = [];
 const browser = await launchBrowser();
