@@ -73,14 +73,27 @@ try {
   await sleep(1500);
   await shot('2-monde');
 
-  // Joystick : le doigt posé et poussé vers le haut fait avancer le Faiseur.
+  // Joystick : le doigt posé en haut du joystick (poussé vers l'avant) et gardé appuyé fait
+  // avancer le Faiseur. L'émulateur logiciel est lent et irrégulier (quelques images par
+  // seconde, parfois une longue image quand le paysage se construit) : on garde le doigt
+  // posé jusqu'à ce que le Faiseur ait avancé d'un demi-bloc, au plus 30 s, au lieu de juger
+  // le déplacement après une durée fixe.
   const p0 = await position(page);
   const joy = await centre(page, '#joy');
-  await sh(`input swipe ${joy.x} ${joy.y} ${joy.x} ${joy.haut} 3000`);
-  await sleep(500);
+  await sh(`input motionevent DOWN ${joy.x} ${joy.haut}`);
+  let avance = false;
+  try {
+    avance = await page
+      .waitForFunction(([x, z]) => { const b = window.__kevterra.game.body; return Math.hypot(b.x - x, b.z - z) > 0.5; }, [p0.x, p0.z], { timeout: 30000 })
+      .then(() => true, () => false);
+  } finally {
+    const bouton = await page.evaluate(() => document.querySelector('#joy *')?.getAttribute('style') || 'repos').catch(() => '?');
+    await sh(`input motionevent UP ${joy.x} ${joy.haut}`);
+    console.log(`      joystick sous le doigt : ${bouton}`);
+  }
   const p1 = await position(page);
   const d = Math.hypot(p1.x - p0.x, p1.z - p0.z);
-  if (!check(d > 0.5, `joystick tactile : le Faiseur avance de ${d.toFixed(1)} blocs`)) await diag('joystick');
+  if (!check(avance && d > 0.5, `joystick tactile : le Faiseur avance de ${d.toFixed(1)} blocs, doigt gardé posé`)) await diag('joystick');
 
   // MINER maintenu au doigt : le geste de minage démarre (barre de minage ou coup dans le vide).
   const miner = await centre(page, '#t-miner');
