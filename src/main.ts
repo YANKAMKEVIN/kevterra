@@ -1,4 +1,9 @@
 /** Point d'entrée navigateur : écrans, boucle de jeu à pas fixe, sauvegarde automatique. */
+import '@fontsource/lilita-one/400.css';
+import '@fontsource/nunito/600.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
+import '@fontsource/nunito/900.css';
 import './ui/style.css';
 import { Audio } from './audio/audio';
 import { Bot } from './bot/bot';
@@ -16,6 +21,7 @@ import { initIcons } from './ui/icons';
 import { setLoading, setLoadingProgress } from './ui/loading';
 import { Menu, Options, Tab } from './ui/menu';
 import { pauseScreen, titleScreen } from './ui/screens';
+import { initNatif } from './native/natif';
 
 type State = 'titre' | 'jeu' | 'menu' | 'pause' | 'fin';
 const STEP = 1 / 60;
@@ -79,6 +85,24 @@ class App {
     if (params.has('bot')) this.newGame(params.get('graine') ?? '42', true);
     requestAnimationFrame(() => this.loop());
     (window as unknown as { __kevterra: App }).__kevterra = this;
+    this.initAppli();
+  }
+
+  /** Appli Android : bouton retour (comme Échap) et passage en arrière-plan. */
+  private initAppli(): void {
+    initNatif({
+      etatRetour: () => this.state,
+      retour: (a) => {
+        if (a === 'fin') { this.setOverlay(null); this.state = 'jeu'; }
+        else this.toggleMenu('pause');
+      },
+      // La WebView ne prévient pas toujours la page (visibilitychange) : on applique la même chose
+      // qu'un onglet caché (sauvegarde, son coupé, boucle figée), et la pause attend au retour.
+      veille: (active) => {
+        if (active && this.state === 'jeu') this.toggleMenu('pause');
+        this.onVisibility(active);
+      },
+    });
   }
 
   applyOptions(o: Options): void {

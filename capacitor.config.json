@@ -1,0 +1,15 @@
+{
+  "appId": "dev.kevin.kevterra",
+  "appName": "KEVTERRA",
+  "webDir": "dist",
+  "backgroundColor": "#0b0a10",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#0b0a10",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+  }
+}

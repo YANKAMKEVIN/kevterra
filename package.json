@@ -1,7 +1,7 @@
 {
   "name": "kevterra",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "KEVTERRA — Les Cinq Phares : bac à sable voxel d'exploration et de construction",
   "scripts": {
@@ -17,13 +17,19 @@
     "ci": "npm run typecheck && npm run lint && npm run check:sizes && npm run test && npm run build",
     "check:sizes": "node scripts/check-sizes.mjs",
     "perf": "node scripts/perf.mjs",
-    "smoke:single": "node scripts/single.mjs"
+    "smoke:single": "node scripts/single.mjs",
+    "mobile:sync": "npm run build && node mobile/check-dist.mjs && cap sync android",
+    "mobile:icones": "node mobile/icones.mjs",
+    "mobile:apk": "npm run mobile:sync && cd android && ./gradlew --no-daemon assembleRelease",
+    "mobile:test": "node e2e/android.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@types/node": "^22.20.7",
     "@types/three": "^0.170.0",
     "eslint": "^9.39.5",
     "playwright": "^1.63.0",
+    "sharp": "0.35.5",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^6.4.6",
@@ -31,6 +37,11 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@fontsource/lilita-one": "5.3.0",
+    "@fontsource/nunito": "5.3.0",
     "three": "^0.170.0"
   }
 }
