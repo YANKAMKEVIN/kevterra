@@ -1,6 +1,6 @@
 /** Monde : tronçons générés à la demande + modifications du joueur (seules elles sont sauvegardées). */
 import { B, SOLID } from './blocks';
-import { CHUNK, HEIGHT, chunkKey, idx } from './constants';
+import { CHUNK, CHUNK_VOL, HEIGHT, chunkKey, idx } from './constants';
 import { Generator } from './generator';
 
 export interface Chunk {
@@ -39,6 +39,19 @@ export class World {
       this.chunks.set(k, c);
     }
     return c;
+  }
+
+  /**
+   * Installe un tronçon généré ailleurs (worker). Les modifications du joueur y sont appliquées,
+   * comme dans `getChunk`. Sans effet si le tronçon est déjà là : renvoie alors `false`.
+   */
+  provide(cx: number, cz: number, blocks: Uint8Array): boolean {
+    const k = chunkKey(cx, cz);
+    if (this.chunks.has(k) || blocks.length !== CHUNK_VOL) return false;
+    const e = this.edits.get(k);
+    if (e) for (const [i, b] of e) blocks[i] = b;
+    this.chunks.set(k, { cx, cz, blocks, rev: 0 });
+    return true;
   }
 
   hasChunk(cx: number, cz: number): boolean {

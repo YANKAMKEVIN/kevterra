@@ -7,12 +7,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ChunkRenderer } from '../src/render/chunks';
 import { meshRegion } from '../src/render/mesher';
-import { MeshRequest, MeshResponse, responseTransfer, runMeshJob } from '../src/render/meshJob';
-import { SyncMesher, WorkerLike, WorkerMesher, compareWithMain, workerCount } from '../src/render/meshService';
+import { responseTransfer, runMeshJob } from '../src/render/meshJob';
+import { SyncMesher, WorkerMesher, compareWithMain, workerCount } from '../src/render/meshService';
 import { PAD, extractRegion, ridx } from '../src/render/region';
 import { B } from '../src/world/blocks';
 import { CHUNK, HEIGHT } from '../src/world/constants';
 import { World } from '../src/world/world';
+import { FakeWorker, pool } from './fake-worker';
 import { meshPrint } from './mesh-golden';
 
 const GOLDEN: Record<string, string> = {
@@ -41,35 +42,6 @@ const golden = Object.entries(GOLDEN).map(([k, v]) => {
   const [cx, cz] = c.split(',').map(Number);
   return { seed: Number(seed), cx, cz, print: v };
 });
-
-/** Worker simulé : les messages passent par structuredClone avec transfert, comme un vrai postMessage. */
-class FakeWorker implements WorkerLike {
-  onmessage: ((e: MessageEvent<MeshResponse>) => void) | null = null;
-  onerror: ((e: unknown) => void) | null = null;
-  queue: MeshRequest[] = [];
-  terminated = false;
-  postMessage(msg: MeshRequest, transfer: Transferable[]): void {
-    this.queue.push(structuredClone(msg, { transfer }));
-  }
-  /** Traite `n` travaux (tous par défaut), dans l'ordre d'arrivée. */
-  flush(n = Infinity): number {
-    let done = 0;
-    while (this.queue.length && done < n) {
-      const res = runMeshJob(this.queue.shift()!);
-      this.onmessage?.({ data: structuredClone(res, { transfer: responseTransfer(res) }) } as MessageEvent<MeshResponse>);
-      done++;
-    }
-    return done;
-  }
-  terminate(): void { this.terminated = true; }
-}
-
-const pool = (count = 2) => {
-  const workers: FakeWorker[] = [];
-  const mesher = new WorkerMesher(() => { const w = new FakeWorker(); workers.push(w); return w; }, count);
-  const flushAll = () => { let n = 0; for (const w of workers) n += w.flush(); return n; };
-  return { mesher, workers, flushAll };
-};
 
 const mats = () => [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial({ transparent: true })] as const;
 /** Empreinte de toute la géométrie affichée, tronçon par tronçon. */
@@ -102,7 +74,7 @@ describe('maillage : identique au maillage d’origine', () => {
   it('le travail du worker, après aller-retour postMessage avec transfert, donne les mêmes empreintes', () => {
     for (const g of golden) {
       const region = extractRegion(world(g.seed), g.cx, g.cz);
-      const req = structuredClone({ id: 1, region }, { transfer: [region.buffer] });
+      const req = structuredClone({ kind: 'mesh' as const, id: 1, region }, { transfer: [region.buffer] });
       expect(region.byteLength).toBe(0); // vraiment transférée, pas copiée
       const res = runMeshJob(req);
       const back = structuredClone(res, { transfer: responseTransfer(res) });
@@ -135,7 +107,9 @@ describe('maillage en worker : cohérence', () => {
     const [sm, wm] = mats();
     const r = new ChunkRenderer(new World(42), sm, wm, mesher);
     r.radius = 3;
-    const left = r.update(8, 8, 1e9);
+    // D'abord la génération des tronçons (au worker aussi), puis les maillages partent.
+    let left = r.update(8, 8, 1e9);
+    for (let i = 0; i < 20 && mesher.busy < mesher.capacity; i++) { for (const w of workers) w.flush(Infinity, 'gen'); left = r.update(8, 8, 1e9); }
     expect(mesher.busy).toBe(mesher.capacity);
     expect(mesher.capacity).toBe(2 * WorkerMesher.PER_WORKER);
     expect(workers.map((w) => w.queue.length)).toEqual([2, 2]); // réparti entre les workers
@@ -221,7 +195,7 @@ describe('maillage en worker : cohérence', () => {
     const w = workers[0];
     const deliver = w.onmessage!;
     let back: Uint8Array | null = null;
-    w.onmessage = (e) => { back = e.data.region; deliver(e); };
+    w.onmessage = (e) => { if (e.data.kind === 'mesh') back = e.data.region; deliver(e); };
     for (let i = 0; i < 6; i++) {
       const reg = mesher.takeRegion();
       if (i > 0) expect(reg).toBe(back); // la région rendue par le worker resert
@@ -256,7 +230,7 @@ describe('auto-contrôle du maillage', () => {
       expect(await compareWithMain(new SyncMesher(), regions)).toBe(0);
       const liar = new FakeWorker();
       const real = liar.flush.bind(liar);
-      liar.flush = () => { for (const q of liar.queue) q.region[ridx(PAD + 8, HEIGHT - 1, PAD + 8)] = B.Pierre; return real(); };
+      liar.flush = () => { for (const q of liar.queue) if (q.kind === 'mesh') q.region[ridx(PAD + 8, HEIGHT - 1, PAD + 8)] = B.Pierre; return real(); };
       const bad = new WorkerMesher(() => liar, 1);
       const t = setInterval(() => liar.flush(), 1);
       // Un bloc ajouté tout en haut du tronçon dans le worker : le maillage diffère.
