@@ -17,6 +17,7 @@ import { Renderer } from './render/renderer';
 import { restore, snapshot } from './save/save';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
+import { Dir, activerFocus, deplacerFocus, reglerCurseur } from './ui/focusnav';
 import { initIcons } from './ui/icons';
 import { setLoading, setLoadingProgress } from './ui/loading';
 import { Menu, Options, Tab } from './ui/menu';
@@ -62,6 +63,9 @@ class App {
     this.controls = new Controls(canvas, {
       onMenu: (n) => this.toggleMenu(n),
       isPlaying: () => this.state === 'jeu',
+      onNav: (d, src) => this.nav(d, src),
+      onActivate: () => { const r = this.navRoot(); if (r) activerFocus(r); },
+      onTab: (d) => { if (this.menu.open) this.menu.nextTab(d); },
     });
     this.applyOptions(this.opts);
     this.menu = new Menu(this.game, this.opts, {
@@ -171,7 +175,29 @@ class App {
     if (s.fromBackup) this.hud.toast('Sauvegarde principale abîmée : la copie de secours a été chargée.', 'warn');
   }
 
+  /** Fenêtre qui a la main (menu, pause, titre, fin), où se déplace le focus. */
+  private navRoot(): HTMLElement | null {
+    return this.menu.open ? this.menu.root : this.overlay;
+  }
+
+  private nav(d: Dir, src: 'clavier' | 'manette'): boolean {
+    const root = this.navRoot();
+    if (!root) return false;
+    const el = document.activeElement;
+    // Clavier : gauche/droite gardent leur rôle natif dans un champ de texte ou sur un curseur.
+    if (el instanceof HTMLInputElement && (d === 'gauche' || d === 'droite') && root.contains(el)) {
+      if (src === 'manette') return reglerCurseur(d);
+      if (el.type === 'range' || el.type === 'text') return false;
+    }
+    return deplacerFocus(root, d);
+  }
+
   toggleMenu(name: 'sac' | 'carnet' | 'carte' | 'pause'): void {
+    if (this.state === 'fin') {
+      // Échap, B ou Start sur le bilan de fin : retour au monde, comme « Continuer à bâtir ».
+      if (name === 'pause') { this.setOverlay(null); this.state = 'jeu'; }
+      return;
+    }
     if (this.state === 'jeu') {
       this.controls.releasePointer();
       if (name === 'pause') {
@@ -240,6 +266,7 @@ class App {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
+    if (!this.loading || this.state !== 'jeu') this.controls.poll(dt);
     const g = this.game;
     if (this.state === 'jeu' && !this.loading) {
       this.playSeconds += dt;

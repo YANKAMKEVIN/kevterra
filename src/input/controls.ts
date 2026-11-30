@@ -1,12 +1,21 @@
-/** Entrées : clavier/souris (verrouillage du pointeur) et tactile (joystick + boutons). */
+/** Entrées : clavier/souris (verrouillage du pointeur), manette et tactile (joystick + boutons). */
 import { Input, emptyInput } from '../game/game';
 import { HOTBAR } from '../game/inventory';
 import { h } from '../ui/dom';
+import type { Dir } from '../ui/focusnav';
+import { Manette } from './gamepad';
 
 export interface ControlHooks {
   onMenu(name: 'sac' | 'carnet' | 'carte' | 'pause'): void;
   isPlaying(): boolean;
+  /** Flèches (clavier) ou croix (manette) dans un menu ; rend vrai si le focus a bougé. */
+  onNav(dir: Dir, source: 'clavier' | 'manette'): boolean;
+  /** Manette : A valide, LB/RB changent d'onglet. */
+  onActivate(): void;
+  onTab(delta: number): void;
 }
+
+const FLECHES: Record<string, Dir> = { ArrowUp: 'haut', ArrowDown: 'bas', ArrowLeft: 'gauche', ArrowRight: 'droite' };
 
 export class Controls {
   yaw = 0;
@@ -27,8 +36,27 @@ export class Controls {
   private jumpPulse = false;
   private minePulse = false;
   private touchLayer: HTMLElement | null = null;
+  /** Le pointeur était capturé : sa perte (Échap avalé par le navigateur, autre fenêtre) met en pause. */
+  private locked = false;
+  private lockLostAt = -1e9;
+  readonly pad: Manette;
 
   constructor(canvas: HTMLCanvasElement, private hooks: ControlHooks) {
+    this.pad = new Manette(() => navigator.getGamepads?.() ?? null, {
+      isPlaying: () => hooks.isPlaying(),
+      menu: (n) => hooks.onMenu(n),
+      nav: (d) => { hooks.onNav(d, 'manette'); },
+      activate: () => hooks.onActivate(),
+      tab: (d) => hooks.onTab(d),
+      slot: (d) => { this.slot = (this.slot + d + HOTBAR) % HOTBAR; },
+      look: (dx, dy) => this.look(dx, dy),
+    });
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement === canvas) { this.locked = true; return; }
+      if (!this.locked) return;
+      this.locked = false;
+      if (this.hooks.isPlaying()) { this.lockLostAt = performance.now(); this.hooks.onMenu('pause'); }
+    });
     window.addEventListener('keydown', (e) => this.key(e, true));
     window.addEventListener('keyup', (e) => this.key(e, false));
     window.addEventListener('blur', () => { this.keys.clear(); this.mouseMine = false; });
@@ -60,9 +88,19 @@ export class Controls {
     const k = e.code;
     if (down) this.keys.add(k); else this.keys.delete(k);
     if (!down) return;
-    if (k === 'Space' && this.hooks.isPlaying()) this.jumpPulse = true;
-    if (k === 'Escape') { this.hooks.onMenu('pause'); return; }
-    if (!this.hooks.isPlaying()) {
+    const playing = this.hooks.isPlaying();
+    const dir = FLECHES[k];
+    // Menus : les flèches passent d'un élément à son voisin (cases du sac, onglets, boutons), répétition comprise.
+    if (dir && !playing) { if (this.hooks.onNav(dir, 'clavier')) e.preventDefault(); return; }
+    // Une touche maintenue se répète : seul le premier appui ouvre ou ferme un menu.
+    if (e.repeat) { if (playing && (k === 'Space' || k === 'Tab')) e.preventDefault(); return; }
+    if (k === 'Space' && playing) this.jumpPulse = true;
+    if (k === 'Escape') {
+      // Le même Échap qui vient de libérer le pointeur (et d'ouvrir la pause) ne la referme pas.
+      if (performance.now() - this.lockLostAt > 400) this.hooks.onMenu('pause');
+      return;
+    }
+    if (!playing) {
       // Menu ouvert : E, J ou M le referment. Pas Tab, qui sert à passer d'un bouton à l'autre au clavier.
       if (k === 'KeyE' || k === 'KeyJ' || k === 'KeyM') this.hooks.onMenu('pause');
       return;
@@ -75,7 +113,11 @@ export class Controls {
     if (k === 'Space') e.preventDefault();
   }
 
+  /** Lecture de la manette, une fois par image. */
+  poll(dt: number): void { this.pad.poll(dt); }
+
   releasePointer(): void {
+    this.locked = false;
     if (document.pointerLockElement) document.exitPointerLock?.();
     this.keys.clear();
     this.mouseMine = false;
@@ -86,16 +128,18 @@ export class Controls {
   read(): Input {
     const i = emptyInput();
     const kd = (...c: string[]) => c.some((x) => this.keys.has(x));
-    i.forward = (kd('KeyW', 'ArrowUp') ? 1 : 0) - (kd('KeyS', 'ArrowDown') ? 1 : 0) + this.touchMove.y;
-    i.strafe = (kd('KeyD', 'ArrowRight') ? 1 : 0) - (kd('KeyA', 'ArrowLeft') ? 1 : 0) + this.touchMove.x;
+    const p = this.pad;
+    i.forward = (kd('KeyW', 'ArrowUp') ? 1 : 0) - (kd('KeyS', 'ArrowDown') ? 1 : 0) + this.touchMove.y + p.moveY;
+    i.strafe = (kd('KeyD', 'ArrowRight') ? 1 : 0) - (kd('KeyA', 'ArrowLeft') ? 1 : 0) + this.touchMove.x + p.moveX;
     // Claviers AZERTY : event.code suit la position physique, donc ZQSD = KeyW/KeyA/KeyS/KeyD.
-    i.jump = kd('Space') || this.touchJump || this.jumpPulse;
-    i.sprint = kd('ShiftLeft', 'ShiftRight', 'ControlLeft') || Math.hypot(this.touchMove.x, this.touchMove.y) > 0.95;
-    i.mine = this.mouseMine || this.touchMine || this.minePulse;
+    i.jump = kd('Space') || this.touchJump || this.jumpPulse || p.jump || p.jumpPulse;
+    i.sprint = kd('ShiftLeft', 'ShiftRight', 'ControlLeft') || Math.hypot(this.touchMove.x, this.touchMove.y) > 0.95 || p.sprint;
+    i.mine = this.mouseMine || this.touchMine || this.minePulse || p.mine || p.minePulse;
     this.jumpPulse = false;
     this.minePulse = false;
-    i.use = this.usePulse;
+    i.use = this.usePulse || p.usePulse;
     this.usePulse = false;
+    p.jumpPulse = p.minePulse = p.usePulse = false;
     i.yaw = this.yaw;
     i.pitch = this.pitch;
     i.slot = this.slot;
