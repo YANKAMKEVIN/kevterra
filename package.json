@@ -16,7 +16,8 @@
     "smoke": "node scripts/smoke.mjs",
     "ci": "npm run typecheck && npm run lint && npm run check:sizes && npm run test && npm run build",
     "check:sizes": "node scripts/check-sizes.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "smoke:single": "node scripts/single.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

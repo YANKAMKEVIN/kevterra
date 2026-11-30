@@ -62,6 +62,8 @@ await step('Bureau : démarrage WebGL', async () => {
   check(mode === 'worker', `maillage dans un Web Worker (mode ${mode})`);
   const diffs = await page.evaluate(() => window.__kevterra.renderer.checkMeshing(6));
   check(diffs === 0, `maillage du worker identique au fil principal sur 6 tronçons (${diffs} écart)`);
+  const genDiffs = await page.evaluate(() => window.__kevterra.renderer.checkGeneration(4));
+  check(genDiffs === 0, `génération des tronçons dans le worker, identique au fil principal sur 4 tronçons (${genDiffs} écart)`);
 
   // Nouvelle partie : l'écran de chargement s'affiche, avance, puis disparaît.
   await page.fill('.graine input', 'fumee');
@@ -118,6 +120,42 @@ await step('Bureau : démarrage WebGL', async () => {
   await ctx.close();
 });
 
+await step('Clavier : menus parcourables sans souris', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage();
+  watch(page, 'clavier');
+  await page.goto(BASE);
+  await page.waitForSelector('#titre');
+  await ready(page);
+  await page.fill('.graine input', 'clavier');
+  await page.click('#b-nouveau');
+  await playing(page);
+  const focus = () => page.evaluate(() => ({ key: document.activeElement?.dataset?.focus ?? document.activeElement?.tagName, label: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent, open: !document.getElementById('menu').classList.contains('cache'), state: window.__kevterra.state }));
+  await page.keyboard.press('KeyE');
+  let f = await focus();
+  check(f.open && f.key === 'onglet-sac', `E ouvre le sac, focus sur l’onglet actif (${f.key})`);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  f = await focus();
+  check(f.open, `Tab parcourt le menu sans le fermer (focus ${f.key})`);
+  // Aller jusqu'à la première case du sac, la choisir au clavier.
+  for (let i = 0; i < 12 && !String(f.key).startsWith('case-'); i++) { await page.keyboard.press('Tab'); f = await focus(); }
+  check(String(f.key).startsWith('case-') && /Case 1 : /.test(f.label), `les cases du sac sont atteignables et annoncées (« ${f.label} »)`);
+  await page.keyboard.press('Enter');
+  const picked = await page.evaluate(() => ({ pressed: document.activeElement?.getAttribute('aria-pressed'), key: document.activeElement?.dataset.focus }));
+  check(picked.key === f.key, `après Entrée, le focus reste sur la même case (${picked.key}, aria-pressed=${picked.pressed})`);
+  await page.keyboard.press('Escape');
+  f = await focus();
+  check(!f.open && f.state === 'jeu', `Échap referme le menu et rend la main au jeu (état ${f.state})`);
+  await page.keyboard.press('Escape');
+  f = await focus();
+  check(f.state === 'pause' && /Reprendre/.test(f.label ?? ''), `Échap en jeu : pause, focus sur « Reprendre » (${f.label})`);
+  await page.keyboard.press('Enter');
+  f = await focus();
+  check(f.state === 'jeu', `Entrée sur « Reprendre » relance la partie (état ${f.state})`);
+  await ctx.close();
+});
+
 await step('Mobile (iPhone 13, DPR 3)', async () => {
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
   const page = await ctx.newPage();
@@ -133,6 +171,18 @@ await step('Mobile (iPhone 13, DPR 3)', async () => {
   await playing(page);
   const touch = await page.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache'));
   check(touch, 'commandes tactiles affichées');
+  // Tapotement bref sur SAUTER (appui et relâchement immédiats) : le saut n'est pas perdu.
+  await page.waitForTimeout(1500);
+  const box = await page.locator('#t-sauter').boundingBox();
+  await page.evaluate(() => {
+    const g = window.__kevterra.game; window.__saut = { y0: g.body.y, max: g.body.y, sol: g.body.onGround };
+    const t = () => { window.__saut.max = Math.max(window.__saut.max, g.body.y); requestAnimationFrame(t); };
+    requestAnimationFrame(t);
+  });
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  const saut = await page.evaluate(() => window.__saut);
+  check(saut.max - saut.y0 > 0.3, `un tapotement bref sur SAUTER fait sauter (+${(saut.max - saut.y0).toFixed(2)} m, au sol au départ : ${saut.sol})`);
   await ctx.close();
 });
 
@@ -152,6 +202,32 @@ await step('Sans localStorage (navigation privée stricte)', async () => {
   check(st === 'jeu', 'la partie se lance et la sauvegarde ne plante pas');
   await ctx.close();
 });
+
+// Repli : sans Web Worker, ou avec un worker qui ne se charge pas, le jeu passe sur le fil principal.
+for (const [label, init] of [
+  ['Sans Web Worker (navigateur ancien)', () => { window.Worker = undefined; }],
+  ['Worker qui ne se charge pas', () => { const W = window.Worker; window.Worker = function (_u, o) { return new W('./absent-worker.js', o); }; }],
+]) {
+  await step(label, async () => {
+    const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+    await ctx.addInitScript(init);
+    const page = await ctx.newPage();
+    const own = [];
+    page.on('pageerror', (e) => own.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/absent-worker|404/.test(m.text())) own.push(m.text()); });
+    await page.goto(BASE);
+    await page.waitForSelector('#titre');
+    await ready(page);
+    await page.fill('.graine input', 'repli');
+    await page.click('#b-nouveau');
+    await playing(page);
+    const r = await page.evaluate(() => ({ mode: window.__kevterra.renderer.mesher.mode, loaded: window.__kevterra.renderer.chunks.loaded, state: window.__kevterra.state }));
+    check(r.mode === 'principal' && r.state === 'jeu' && r.loaded > 20, `repli sur le fil principal, partie lancée (${r.loaded} tronçons)`);
+    const real = realErrors(own);
+    check(real.length === 0, `aucune erreur${real.length ? ' : ' + real.slice(0, 3).join(' | ') : ''}`);
+    await ctx.close();
+  });
+}
 
 const real = realErrors(errors);
 check(real.length === 0, `aucune erreur console${real.length ? ' : ' + real.slice(0, 5).join(' | ') : ''}`);

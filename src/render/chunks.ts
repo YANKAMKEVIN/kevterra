@@ -1,7 +1,8 @@
 /**
  * Gestion des maillages de tronçons : file de priorité, budget par image, déchargement.
- * Le maillage lui-même part dans un worker (voir `meshService`) ; le fil principal n'extrait
- * que la région de blocs. Un bloc modifié par le joueur est remaillé tout de suite sur le
+ * La génération des blocs et le maillage partent dans des workers (voir `meshService`) ; le
+ * fil principal n'extrait que la région de blocs. Sans worker, le monde génère ses tronçons
+ * à la demande sur le fil principal, comme avant. Un bloc modifié par le joueur est remaillé tout de suite sur le
  * fil principal, pour une réponse immédiate. Quand tout est construit et que le joueur reste
  * dans le même tronçon, `update` ne fait rien (aucune allocation).
  */
@@ -30,6 +31,10 @@ export class ChunkRenderer {
   target = 0;
   private seq = 0;
   private inFlight = 0;
+  /** Tronçons demandés au générateur du worker et pas encore revenus. */
+  private genWanted = new Set<string>();
+  /** Change à chaque `clear` : une génération revenue après coup ne touche plus aux compteurs. */
+  private epoch = 0;
 
   constructor(private world: World, private solidMat: THREE.Material, private waterMat: THREE.Material, readonly mesher: Mesher = new SyncMesher()) {
     world.onChange((x, _y, z, cx, cz) => {
@@ -90,15 +95,50 @@ export class ChunkRenderer {
     this.target = target;
     want.sort((a, b) => a[2] - b[2]);
     let sent = 0;
+    const genMax = this.mesher.capacity * 2;
     for (const [cx, cz] of want) {
       if (this.mesher.busy >= this.mesher.capacity) break;
       if (sent > 0 && performance.now() - t0 > budgetMs) break;
+      if (!this.ready(cx, cz)) {
+        if (this.genWanted.size >= genMax) break; // file de génération pleine : on attend son retour
+        continue;
+      }
       this.submit(cx, cz);
       sent++;
     }
     const left = want.length - sent + this.inFlight;
     this.settled = left === 0;
     return left;
+  }
+
+  /**
+   * Les neuf tronçons dont dépend le maillage (le tronçon et ses voisins, pour l'éclairage) sont-ils
+   * générés ? Sinon, les manquants sont demandés au worker. Sans worker, toujours vrai : l'extraction
+   * de la région les générera sur place.
+   */
+  private ready(cx: number, cz: number): boolean {
+    if (!this.mesher.canGenerate) return true;
+    let ok = true;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (this.world.hasChunk(cx + dx, cz + dz)) continue;
+      ok = false;
+      this.requestGen(cx + dx, cz + dz);
+    }
+    return ok;
+  }
+
+  private requestGen(cx: number, cz: number): void {
+    const k = chunkKey(cx, cz);
+    if (this.genWanted.has(k) || this.genWanted.size >= this.mesher.capacity * 2) return;
+    this.genWanted.add(k);
+    const epoch = this.epoch;
+    this.mesher.generate(this.world.seed, cx, cz, (blocks) => {
+      // Les blocs sont valables même après un `clear` : le monde, lui, n'a pas changé.
+      if (blocks) this.world.provide(cx, cz, blocks);
+      if (epoch !== this.epoch) return;
+      this.genWanted.delete(k);
+      this.settled = false;
+    });
   }
 
   private entry(cx: number, cz: number): Entry {
@@ -166,6 +206,8 @@ export class ChunkRenderer {
     for (const e of this.entries.values()) this.dispose(e);
     this.entries.clear();
     this.urgent.clear();
+    this.genWanted.clear();
+    this.epoch++;
     this.inFlight = 0;
     this.settled = false;
     this.lastPcx = NaN;

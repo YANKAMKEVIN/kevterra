@@ -10,7 +10,7 @@ import { Creatures } from './creatures';
 import { Fx } from './fx';
 import { Hand } from './hand';
 import { makeMaterials, WorldUniforms } from './materials';
-import { Mesher, compareWithMain, createMesher } from './meshService';
+import { Mesher, compareGeneration, compareWithMain, createMesher } from './meshService';
 import { extractRegion } from './region';
 import { Quality, QualityGovernor, initialQuality } from './quality';
 import { Sky, skyColors } from './sky';
@@ -144,6 +144,14 @@ export class Renderer {
     const regions: Uint8Array[] = [];
     for (let i = 0; i < n; i++) regions.push(extractRegion(w, cx + (i % 3) - 1, cz + Math.floor(i / 3) - 1));
     return compareWithMain(this.mesher, regions);
+  }
+
+  /** Auto-contrôle (fumée navigateur) : blocs générés par le worker identiques au fil principal (-1 : pas de worker). */
+  checkGeneration(n = 4): Promise<number> {
+    const cx = Math.floor(this.camera.position.x / CHUNK), cz = Math.floor(this.camera.position.z / CHUNK);
+    const coords: [number, number][] = [];
+    for (let i = 0; i < n; i++) coords.push([cx + 20 + i, cz - 20 - i]);
+    return compareGeneration(this.mesher, this.game.world.gen, coords);
   }
 
   /** Qualité adaptative : résolution et distance suivent la fluidité mesurée. */

@@ -1,12 +1,12 @@
-/** Fil de maillage : reçoit une région de blocs, renvoie la géométrie du tronçon. */
-import { MeshRequest, responseTransfer, runMeshJob } from './meshJob';
+/** Fil de travail : maille une région de blocs, ou génère les blocs d'un tronçon. */
+import { WorkerRequest, responseTransfer, runJob } from './meshJob';
 
 interface WorkerScope {
-  onmessage: ((e: MessageEvent<MeshRequest>) => void) | null;
+  onmessage: ((e: MessageEvent<WorkerRequest>) => void) | null;
   postMessage(message: unknown, transfer: Transferable[]): void;
 }
 const scope = self as unknown as WorkerScope;
 scope.onmessage = (e) => {
-  const res = runMeshJob(e.data);
+  const res = runJob(e.data);
   scope.postMessage(res, responseTransfer(res));
 };
