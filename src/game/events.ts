@@ -17,6 +17,9 @@ export interface Input {
 
 export const emptyInput = (): Input => ({ forward: 0, strafe: 0, yaw: 0, pitch: 0, jump: false, sprint: false, mine: false, use: false, slot: 0 });
 
+/** Ce qui a blessé le Faiseur (pour dire pourquoi il s'est évanoui). */
+export type HurtCause = 'chute' | 'vide' | 'brume';
+
 export type GameEvent =
   | { t: 'toast'; text: string; tone?: 'info' | 'good' | 'warn' }
   | { t: 'quest'; id: string; titre: string }
@@ -24,7 +27,7 @@ export type GameEvent =
   | { t: 'break'; x: number; y: number; z: number; block: number }
   | { t: 'place'; x: number; y: number; z: number; block: number }
   | { t: 'hurt'; amount: number }
-  | { t: 'death' }
+  | { t: 'death'; cause: HurtCause }
   | { t: 'phare'; index: number }
   | { t: 'brume'; x: number; y: number; z: number }
   | { t: 'craft'; out: string }
