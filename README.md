@@ -21,6 +21,12 @@ L'archipel s'est éteint : les cinq phares qui repoussaient les brumes ne brille
 - Éclairage par propagation (ciel + lanternes), occlusion ambiante, eau animée, nuages, étoiles, faisceaux des phares.
 - Textures pixel art et icônes **entièrement procédurales** (aucun fichier image), sons et musique **synthétisés**.
 
+## Prise en main
+
+- **Accueil à un seul gros bouton** sous le pouce (« Jouer », ou « Continuer » quand un monde existe), centré à 75 % de la hauteur ; graine, nouveau monde et options en boutons discrets.
+- **Un seul toucher avant de jouer.** Au premier monde, une main fantôme pousse le joystick (le reste de l'écran est assombri, le doigt passe à travers la main) ; dès les premiers pas, elle s'efface et ne revient plus (drapeau gardé sur l'appareil et dans la sauvegarde v3). Au clavier, une bulle donne les touches.
+- **Bilan de fin d'acte** qui arrive en file (un élément toutes les 300 ms) : surtitre qui change d'une partie à l'autre, phrase qui nomme l'exploit, chiffres, puis la suite de l'aventure en dernier. Un évanouissement dit pourquoi (chute, vide, brumes) et le Faiseur se réveille de lui-même.
+
 ## Commandes
 
 | Action | Clavier / souris | Manette | Tactile |
@@ -70,6 +76,7 @@ open ios/App/App.xcodeproj
 npm ci
 npm run dev          # serveur de développement
 npm run ci           # types + lint + taille + tests + build (identique à la CI)
+npm run build && npm run grille    # grille top 10 sur téléphone debout : bouton d'accueil, premier geste guidé, contrastes, cibles, bilan
 npm run build && npm run commandes # manette simulée, clavier (touches maintenues, flèches, pointeur), écran de fin, cibles de 44 px au doigt
 npm run build && npm run smoke # fumée navigateur (~1 min) : WebGL, worker de maillage, chargement, marche, onglet caché, mobile, sans stockage
 npm run build && npm run perf  # mesure de performance (génération, temps JS par image, images sur 5 s) → perf.json
@@ -102,8 +109,9 @@ La simulation (`src/game`) ne dépend ni du DOM ni de Three.js : les tests, le b
 ### Qualité
 
 - TypeScript strict, ESLint ; garde de taille bloquante en CI (400 lignes par fichier, `scripts/check-sizes.mjs`).
-- 236 tests Vitest : appli iOS (version, plein écran, retour), manette (zone morte, regard, appuis, menus, répétition, bouton absorbé à la fermeture d'un menu, débranchement) et navigation par flèches (case voisine), maillage en worker identique octet pour octet au maillage d'origine (empreintes figées sur 4 graines, workers simulés avec transfert, panne de worker), génération des tronçons en worker identique au fil principal (4 graines, le fil principal ne génère plus rien, panne en pleine génération, bloc posé pendant une génération), génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
+- 253 tests Vitest : palette (contraste 4,5:1 alpha composé sur le décor le plus clair, ΔE ≥ 10 en protanopie, deutéranopie et tritanopie), premier geste guidé et mots de la victoire et de l'échec, appli iOS (version, plein écran, retour), manette (zone morte, regard, appuis, menus, répétition, bouton absorbé à la fermeture d'un menu, débranchement) et navigation par flèches (case voisine), maillage en worker identique octet pour octet au maillage d'origine (empreintes figées sur 4 graines, workers simulés avec transfert, panne de worker), génération des tronçons en worker identique au fil principal (4 graines, le fil principal ne génère plus rien, panne en pleine génération, bloc posé pendant une génération), génération (empreintes figées par graine pour protéger les sauvegardes, ordre de génération, invariants, abysses, îles), apparition du joueur sur 120 graines, physique, minage et butin, inventaire, artisanat (chaîne complète depuis les ressources du monde), coffres, jardin, lainards, objectifs, brumes, sauvegarde (13 corruptions, secours, stockage interdit ou plein, taille, migrations), maillage et remaillage des tronçons, lumière, qualité adaptative, et **3 parcours complets des deux actes** par le bot sur 3 graines.
 - Fumée navigateur (`scripts/smoke.mjs`) : contexte WebGL actif et image non vide, maillage et génération dans un vrai Web Worker comparés au fil principal, écran de chargement qui avance puis disparaît, marche au clavier, onglet caché (boucle figée + sauvegarde), aucun remaillage à l'arrêt, menus parcourus au clavier seul (Tab, Entrée, Échap), résolution plafonnée sur iPhone, tapotement bref sur SAUTER, démarrage sans localStorage, repli sans worker ou avec un worker qui ne se charge pas, zéro erreur console.
+- Grille top 10 (`scripts/grille.mjs`, Pixel 7 et 360 × 640 debout) : bouton principal d'au moins 240 × 52 px centré entre 72 et 79 % de la hauteur, une seule couleur d'action, un toucher avant de jouer, main fantôme sur le joystick qui laisse passer le doigt, premier geste en moins de 10 s après « Jouer », main effacée pour de bon, textes à 4,5:1, cibles de 44 px, évanouissement expliqué, bilan en file avec la suite en dernier.
 - Commandes (`scripts/commandes.mjs`) : manette simulée (titre, marche, regard, saut, barre rapide, sac à la croix, onglets, pause, curseur des options, aucun saut parasite en refermant un menu), clavier (touche maintenue, flèches dans le sac, pointeur libéré → pause), écran de fin (focus, Échap, annulé après retour au titre), cibles d'au moins 44 px et aucun recouvrement de l'écran de jeu sur iPhone SE et Pixel 7 couchés.
 - Version un seul fichier (`scripts/single.mjs`) : ouverte en `file://`, le worker embarqué démarre, génère et maille à l'identique, une partie se lance.
 - Parcours navigateur (`scripts/e2e.mjs`) : le bot termine les deux actes dans Chromium, puis on vérifie la reprise de sauvegarde et l'interface mobile tactile.
@@ -125,6 +133,8 @@ La simulation (`src/game`) ne dépend ni du DOM ni de Three.js : les tests, le b
 Stockée dans `localStorage` (`kevterra.monde` + `kevterra.monde.secours`), automatique toutes les 30 s, à la mise en arrière-plan et à chaque phare. Seules les modifications du joueur sont enregistrées (le monde se régénère depuis la graine).
 
 ## À décider par Kevin
+
+- **Nom public et icône** (grille top 10) : propositions dans la PR de la version 1.4.0.
 
 - **Téléphone debout** : les 9 colonnes du sac et de la barre rapide ne tiennent pas en 44 px sur un écran de 375 px de large (cases de 36 px). Garder 9 colonnes un peu petites, ou passer le sac en 6 colonnes debout ?
 - **Jouer au clavier seul** (sans souris) : regarder et miner demandent la souris. Ajouter des touches (par exemple I J K L pour regarder, une touche pour miner) ?
