@@ -67,10 +67,10 @@ await step('Manette : écran titre, partie, menus', async () => {
   await ready(page);
   await page.fill('.graine input', 'manette');
   await page.evaluate(() => document.activeElement?.blur());
-  // Écran titre : la croix déplace le focus jusqu'à « Nouveau monde », A le choisit.
-  for (let i = 0; i < 4 && (await st(page)).focus !== 'Nouveau monde'; i++) await tap(page, BTN.BAS);
+  // Écran titre : la croix déplace le focus jusqu'au bouton principal « Jouer », A le choisit.
+  for (let i = 0; i < 4 && (await st(page)).focus !== 'Jouer'; i++) await tap(page, BTN.BAS);
   let s = await st(page);
-  check(s.focus === 'Nouveau monde', `titre : la croix atteint « Nouveau monde » (focus « ${s.focus} »)`);
+  check(s.focus === 'Jouer', `titre : la croix atteint « Jouer » (focus « ${s.focus} »)`);
   await tap(page, BTN.A);
   await playing(page);
   check(true, 'titre : A lance la partie');

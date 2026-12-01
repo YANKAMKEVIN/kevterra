@@ -11,7 +11,11 @@ import { MapCache } from './map';
 
 export type Tab = 'sac' | 'artisanat' | 'carnet' | 'carte' | 'options' | 'coffre';
 
-export interface Options { radius: number; sensitivity: number; volume: number; music: number; autoJump: boolean }
+export interface Options {
+  radius: number; sensitivity: number; volume: number; music: number; autoJump: boolean;
+  /** Premier geste guidé déjà appris sur cet appareil (la main fantôme ne revient pas). */
+  guide: boolean;
+}
 
 export interface MenuHooks {
   onClose(): void;

@@ -201,7 +201,8 @@ describe('jour, nuit et brumes', () => {
   it('la mort renvoie au point de départ avec le sac intact', () => {
     const g = arena(3);
     g.inv.add('azurite', 4);
-    g.hurt(25);
+    g.hurt(25, 'brume');
+    expect(g.drainEvents().find((e) => e.t === 'death')).toEqual({ t: 'death', cause: 'brume' });
     expect(g.health).toBe(20);
     expect(g.inv.count('azurite')).toBe(4);
     expect(Math.hypot(g.body.x - g.world.gen.spawn.x, g.body.z - g.world.gen.spawn.z)).toBeLessThan(2);

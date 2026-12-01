@@ -8,7 +8,7 @@ import { World } from '../world/world';
 import { Herd } from './animals';
 import { CHEST_SLOTS, chestKey, openChest, transferStack } from './chests';
 import { Station, Recipe, craft, recipeById } from './crafting';
-import type { GameEvent, Input, SimState } from './events';
+import type { GameEvent, HurtCause, Input, SimState } from './events';
 import { Farm } from './farm';
 import { useAct2 } from './interact';
 import { Inventory, HOTBAR, Stack } from './inventory';
@@ -22,7 +22,7 @@ import { ACTE1_PHARES, PHARES, Perk } from './phares';
 import { ALL_QUESTS, CHAPTERS, DEFIS, currentChapter, progress } from './quests';
 
 export { emptyInput } from './events';
-export type { GameEvent, Input } from './events';
+export type { GameEvent, HurtCause, Input } from './events';
 
 export const DAY_LENGTH = 600;
 export const MAX_HEALTH = 20;
@@ -49,6 +49,8 @@ export class Game {
   ended = false;
   /** Acte II terminé (Phare céleste rallumé). */
   finished = false;
+  /** Premier geste (marcher) déjà appris : la main fantôme ne revient plus (guide.ts). */
+  guideDone = false;
   readonly farm = new Farm();
   readonly herd: Herd;
 
@@ -283,16 +285,16 @@ export class Game {
     this.st.peakY = y;
   }
 
-  hurt(n: number): void {
+  hurt(n: number, cause: HurtCause = 'chute'): void {
     if (n <= 0 || this.health <= 0) return;
     this.health -= n;
     this.lastHurt = this.time;
     this.emit({ t: 'hurt', amount: n });
-    if (this.health <= 0) this.die();
+    if (this.health <= 0) this.die(cause);
   }
 
-  private die(): void {
-    this.emit({ t: 'death' });
+  private die(cause: HurtCause): void {
+    this.emit({ t: 'death', cause });
     this.diedThisNight = true;
     let best = this.world.gen.spawn;
     let bd = Infinity;

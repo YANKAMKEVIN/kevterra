@@ -113,6 +113,13 @@ export class Controls {
     if (k === 'Space') e.preventDefault();
   }
 
+  /** Le joueur demande à marcher en ce moment (joystick, touches ou stick) : sert au premier geste guidé. */
+  get moving(): boolean {
+    const k = this.keys;
+    return this.touchMove.x !== 0 || this.touchMove.y !== 0 || this.pad.moveX !== 0 || this.pad.moveY !== 0
+      || k.has('KeyW') || k.has('KeyA') || k.has('KeyS') || k.has('KeyD') || k.has('ArrowUp') || k.has('ArrowDown') || k.has('ArrowLeft') || k.has('ArrowRight');
+  }
+
   /** Lecture de la manette, une fois par image. */
   poll(dt: number): void { this.pad.poll(dt); }
 

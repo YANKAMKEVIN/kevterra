@@ -10,7 +10,7 @@ import { BLOCK_COUNT } from '../world/blocks';
 import { CHUNK_VOL } from '../world/constants';
 import { checksum, decodeEdits, encodeEdits } from './codec';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface SaveData {
   seed: number;
@@ -24,6 +24,8 @@ export interface SaveData {
   chests: Record<string, ({ item: string; n: number } | null)[]>;
   /** Semis en croissance : « x,y,z » → instant du semis (v2). */
   crops: Record<string, number>;
+  /** Premier geste guidé déjà fait (v3). */
+  guide: boolean;
   playSeconds: number;
   savedAt: number;
 }
@@ -46,6 +48,8 @@ export const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<s
     }
     return { ...d, lit, inventory, crops: {} };
   },
+  /** v2 → v3 : drapeau du premier geste guidé ; un monde déjà commencé n'a plus besoin de la main. */
+  2: (d) => ({ ...d, guide: true }),
 };
 
 export function snapshot(g: Game, playSeconds: number): SaveData {
@@ -56,7 +60,7 @@ export function snapshot(g: Game, playSeconds: number): SaveData {
     seed: g.seed, time: g.time,
     player: { x: b.x, y: b.y, z: b.z, yaw: g.yaw, pitch: g.pitch, health: g.health, selected: g.selected },
     inventory: g.inv.slots.map((s) => (s ? { item: s.item, n: s.n } : null)),
-    stats: { ...g.stats }, done: [...g.done], lit: [...g.lit], edits, playSeconds, savedAt: Date.now(),
+    stats: { ...g.stats }, done: [...g.done], lit: [...g.lit], edits, guide: g.guideDone, playSeconds, savedAt: Date.now(),
     crops: Object.fromEntries(g.farm.crops),
     chests: Object.fromEntries([...g.chests].map(([k, v]) => [k, v.map((s) => (s ? { ...s } : null))])),
   };
@@ -109,6 +113,7 @@ export function validate(raw: unknown): SaveData {
     inventory, stats,
     done: Array.isArray(d.done) ? d.done.filter((x): x is string => typeof x === 'string') : [],
     lit, edits, chests, crops,
+    guide: d.guide === true,
     playSeconds: typeof d.playSeconds === 'number' ? d.playSeconds : 0,
     savedAt: typeof d.savedAt === 'number' ? d.savedAt : 0,
   };
@@ -127,6 +132,7 @@ export function restore(d: SaveData): Game {
   g.lit = [...d.lit];
   g.ended = g.lit[4];
   g.finished = g.lit[5];
+  g.guideDone = d.guide;
   for (const [k, v] of Object.entries(d.crops)) g.farm.crops.set(k, v);
   for (const [k, v] of Object.entries(d.chests)) g.chests.set(k, v.map((s) => (s ? { ...s } : null)));
   return g;

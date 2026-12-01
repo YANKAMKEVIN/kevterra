@@ -53,11 +53,11 @@ export function moveStep(g: Game, st: SimState, dt: number, input: Input): void 
   if (b.inWater || b.onGround) {
     if (b.onGround && !wasGround && !b.inWater) {
       const fall = st.peakY - b.y;
-      if (fall > SAFE_FALL && !g.has(Perk.Chute)) g.hurt(Math.floor(fall - 3));
+      if (fall > SAFE_FALL && !g.has(Perk.Chute)) g.hurt(Math.floor(fall - 3), 'chute');
     }
     st.peakY = b.y;
   } else st.peakY = Math.max(st.peakY, b.y);
-  if (b.y < -10) { b.y = HEIGHT; g.hurt(4); }
+  if (b.y < -10) { b.y = HEIGHT; g.hurt(4, 'vide'); }
   g.stat('distance', Math.hypot(b.x - prevX, b.z - prevZ));
   const fy = Math.floor(b.y);
   if (fy > (g.stats.altitude ?? 0)) g.stats.altitude = fy;

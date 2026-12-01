@@ -32,7 +32,7 @@ export function updateBrumes(g: Game, st: SimState, dt: number): void {
     m.y += Math.sin(g.time * 3 + m.id) * 0.01;
     if (d < 1.2 && m.cooldown <= 0) {
       m.cooldown = 1.5;
-      g.hurt(calm ? 2 : 3);
+      g.hurt(calm ? 2 : 3, 'brume');
       b.vx += (dx / d) * 6; b.vz += (dz / d) * 6; b.vy = 4;
     }
   }
