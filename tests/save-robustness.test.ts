@@ -52,6 +52,18 @@ describe('sauvegarde : version', () => {
     expect(d.crops).toEqual({});
     expect(d.inventory.some((s) => s?.item === 'eclat_aurore')).toBe(false); // Sommet éteint : pas d'éclat
   });
+  it('une v2 (avant le premier geste guidé) est migrée : monde déjà commencé, la main ne revient pas', () => {
+    const text = tamper(encode(snapshot(game(), 0)), (d) => { delete d.guide; }, 2);
+    expect(decode(text).guide).toBe(true);
+    expect(restore(decode(text)).guideDone).toBe(true);
+  });
+  it('le drapeau du premier geste fait l’aller-retour, et un champ abîmé vaut « pas encore appris »', () => {
+    const g = game();
+    expect(decode(encode(snapshot(g, 0))).guide).toBe(false);
+    g.guideDone = true;
+    expect(restore(decode(encode(snapshot(g, 0)))).guideDone).toBe(true);
+    expect(decode(tamper(encode(snapshot(g, 0)), (d) => { d.guide = 'oui'; })).guide).toBe(false);
+  });
   it('une v1 au sac plein dont le Sommet brille reçoit quand même son éclat d’aurore', () => {
     const text = tamper(encode(snapshot(game(), 0)), (d) => {
       d.lit = [true, true, true, true, true];
