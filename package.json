@@ -24,7 +24,8 @@
     "mobile:apk": "npm run mobile:sync && cd android && ./gradlew --no-daemon assembleRelease",
     "mobile:test": "node e2e/android.mjs",
     "mobile:ios": "npm run build && node mobile/check-dist.mjs && cap sync ios && node mobile/ios.mjs",
-    "mobile:icones-ios": "node mobile/icones-ios.mjs"
+    "mobile:icones-ios": "node mobile/icones-ios.mjs",
+    "grille": "node scripts/grille.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",

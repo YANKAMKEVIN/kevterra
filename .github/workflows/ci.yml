@@ -28,10 +28,10 @@ jobs:
       - run: npm run build
 
   fumee:
-    name: Fumée navigateur, commandes et performance (WebGL, worker, chargement, manette, mobile, sans stockage)
+    name: Fumée navigateur, commandes, grille et performance (WebGL, worker, chargement, manette, mobile, sans stockage)
     needs: verifier
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +44,8 @@ jobs:
       - run: npm run smoke
       - name: Commandes (manette simulée, clavier, écran de fin, cibles de 44 px au doigt)
         run: npm run commandes
+      - name: Grille top 10 (accueil sous le pouce, premier geste guidé en moins de 10 s, contrastes, cibles, bilan)
+        run: npm run grille
       - name: Version un seul fichier ouverte en local (file://)
         run: npm run build:single && npm run smoke:single
       - name: Mesure de performance (génération initiale, images sur 5 s)
@@ -55,6 +57,7 @@ jobs:
           path: |
             perf.json
             captures-e2e/00_chargement.png
+            captures-e2e/grille-*.png
 
   parcours:
     name: Parcours complet dans le navigateur
