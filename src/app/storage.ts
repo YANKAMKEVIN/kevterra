@@ -17,7 +17,7 @@ export const kv: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = safeStora
 export const store = new SaveStore(kv);
 
 export function loadOptions(): Options {
-  const def: Options = { radius: 0, sensitivity: 1, volume: 0.8, music: 0.5, autoJump: true };
+  const def: Options = { radius: 0, sensitivity: 1, volume: 0.8, music: 0.5, autoJump: true, guide: false };
   try { return { ...def, ...JSON.parse(kv.getItem(OPT_KEY) ?? '{}') }; } catch { return def; }
 }
 

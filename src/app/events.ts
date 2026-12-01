@@ -3,6 +3,7 @@ import { Audio } from '../audio/audio';
 import { Game, GameEvent } from '../game/game';
 import { item } from '../game/items';
 import { PHARES } from '../game/phares';
+import { faintLine, winTitle } from '../game/praise';
 import { CHAPTERS } from '../game/quests';
 import { Controls } from '../input/controls';
 import { Renderer } from '../render/renderer';
@@ -33,9 +34,9 @@ export function handleEvents(app: EventHost, evs: GameEvent[]): void {
       case 'break': renderer.fx.burst(e.x, e.y, e.z, e.block); audio.play('casse', BLOCKS[e.block].hardness > 3 ? 0.7 : 1.1); break;
       case 'place': audio.play('pose'); break;
       case 'hurt': hud.flashHurt(); audio.play('aie'); renderer.shake = 1; break;
-      case 'death': hud.showBanner('Évanoui…', 'Tu te réveilles près du dernier phare allumé.', '#ff8a6a'); break;
+      case 'death': { const f = faintLine(e.cause); hud.showBanner(f.titre, f.pourquoi, '#ff8a6a'); break; }
       case 'quest': hud.toast(`✔ ${e.titre}`, 'good'); audio.play('quete'); break;
-      case 'chapter': if (e.index < CHAPTERS.length) hud.showBanner(CHAPTERS[e.index].titre, 'Nouveau chapitre du carnet', '#ffd27a'); break;
+      case 'chapter': if (e.index < CHAPTERS.length) hud.showBanner(CHAPTERS[e.index].titre, `${winTitle(app.game.seed, e.index)} · Nouveau chapitre du carnet`, '#ffd27a'); break;
       case 'phare': hud.showBanner(PHARES[e.index].nom, PHARES[e.index].faveur, PHARES[e.index].couleur); audio.play('phare'); app.save(); break;
       case 'brume': audio.play('brume'); break;
       case 'craft': hud.toast(`+ ${item(e.out).nom}`); break;

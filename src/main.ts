@@ -17,6 +17,8 @@ import { Renderer } from './render/renderer';
 import { restore, snapshot } from './save/save';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
+import { Coach } from './ui/coach';
+import { guideJustDone, guideStep } from './game/guide';
 import { Dir, activerFocus, deplacerFocus, reglerCurseur } from './ui/focusnav';
 import { initIcons } from './ui/icons';
 import { setLoading, setLoadingProgress } from './ui/loading';
@@ -36,6 +38,9 @@ class App {
   renderer: Renderer;
   controls: Controls;
   hud = new Hud();
+  coach = new Coach();
+  /** Secondes de joystick poussé depuis l'entrée dans le monde (premier geste guidé). */
+  private guidePush = 0;
   menu: Menu;
   audio = new Audio();
   opts = loadOptions();
@@ -56,6 +61,8 @@ class App {
     setLoading(LOADING_TEXT);
     const canvas = document.getElementById('vue') as HTMLCanvasElement;
     const saved = store.read();
+    // Un monde où le premier geste est déjà fait : l'appareil connaît le jeu, la main ne revient pas.
+    if (saved?.data.guide && !this.opts.guide) { this.opts.guide = true; saveOptions(this.opts); }
     this.game = new Game(saved?.data.seed ?? 2026);
     this.renderer = new Renderer(canvas, this.game, this.opts.radius || undefined, params.has('bot') || params.has('capture'));
     if (!this.opts.radius) this.opts.radius = this.renderer.quality.radius;
@@ -78,7 +85,7 @@ class App {
     });
     this.hud.onSlot = (i) => { this.controls.slot = i; };
     this.hud.root.classList.add('cache');
-    document.body.append(this.hud.root, this.menu.root);
+    document.body.append(this.hud.root, this.coach.root, this.menu.root);
     window.addEventListener('resize', () => this.renderer.resize());
     document.addEventListener('visibilitychange', () => this.onVisibility(document.hidden));
     window.addEventListener('pagehide', () => this.save());
@@ -154,6 +161,7 @@ class App {
     this.controls.showTouch(true);
     this.state = 'jeu';
     this.loading = true;
+    this.guidePush = 0;
     setLoading(LOADING_TEXT);
   }
 
@@ -163,8 +171,30 @@ class App {
     const g = new Game(seed);
     this.startGame(g);
     this.bot = bot ? new Bot(g) : null;
-    this.hud.toast('Bienvenue, Faiseur. Ouvre le carnet (J) pour tes premiers objectifs.', 'good');
+    g.guideDone = this.opts.guide || bot;
+    // Nouveau joueur : la main fantôme d'abord, le mot de bienvenue après les premiers pas.
+    if (g.guideDone) this.welcome();
     this.save();
+  }
+
+  private welcome(): void {
+    this.hud.toast(this.controls.touch
+      ? 'Bienvenue, Faiseur ! Tes objectifs sont en haut ; le carnet est dans ☰.'
+      : 'Bienvenue, Faiseur. Ouvre le carnet (J) pour tes premiers objectifs.', 'good');
+  }
+
+  /** Premier geste guidé : main fantôme jusqu'aux premiers pas, puis plus jamais. */
+  private guide(dt: number): void {
+    const g = this.game;
+    const playing = this.state === 'jeu' && !this.loading && !this.bot;
+    if (playing && this.controls.moving) this.guidePush += dt;
+    this.coach.update(playing ? guideStep(g, this.guidePush) : null, this.controls.touch);
+    if (!playing || !guideJustDone(g, this.guidePush)) return;
+    g.guideDone = true;
+    this.opts.guide = true;
+    saveOptions(this.opts);
+    this.save();
+    this.welcome();
   }
 
   continueGame(): void {
@@ -295,6 +325,7 @@ class App {
     const pending = this.renderer.frame(dt, this.time);
     if (this.loading) this.updateLoading(dt, pending);
     if (this.state !== 'titre') this.hud.update(g, dt);
+    this.guide(dt);
     this.audio.updateMusic(g.isNight());
     requestAnimationFrame(() => this.loop());
   }
