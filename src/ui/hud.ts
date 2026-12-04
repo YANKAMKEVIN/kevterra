@@ -18,7 +18,8 @@ export class Hud {
   private slots: HTMLElement[] = [];
   private hearts: HTMLElement[] = [];
   private compass = h('span', { class: 'fleche', html: AIGUILLE });
-  private compassTxt = h('span');
+  private compassTxt = h('span', { class: 'cap-nom' });
+  private compassDist = h('span', { class: 'cap-dist' });
   private clock = h('span');
   private suivi = h('div', { id: 'suivi' });
   private toasts = h('div', { id: 'toasts' });
@@ -44,7 +45,7 @@ export class Hud {
     const vie = h('div', { id: 'vie' });
     for (let i = 0; i < MAX_HEALTH / 2; i++) { const s = h('span'); this.hearts.push(s); vie.append(s); }
     const haut = h('div', { id: 'haut' },
-      h('div', { class: 'cote', id: 'boussole' }, this.compass, this.compassTxt),
+      h('div', { class: 'cote', id: 'boussole' }, this.compass, this.compassTxt, this.compassDist),
       h('div', { class: 'cote' }, this.clock));
     this.root = h('div', { id: 'hud' }, this.voile, h('div', { id: 'viseur' }), this.minageBar, haut, this.suivi, this.toasts, this.banner, this.nom, vie, barre);
   }
@@ -107,10 +108,12 @@ export class Hud {
       const ang = Math.atan2(dx, -dz) + g.yaw;
       this.compass.style.transform = `rotate(${ang}rad)`;
       this.compass.style.color = PHARES[t].couleur;
-      this.compassTxt.textContent = `${PHARES[t].nom} · ${Math.round(Math.hypot(dx, dz))} m`;
+      this.compassTxt.textContent = PHARES[t].nom;
+      this.compassDist.textContent = `${Math.round(Math.hypot(dx, dz))} m`;
     } else {
       this.compass.style.transform = '';
       this.compassTxt.textContent = 'Les six phares brillent';
+      this.compassDist.textContent = '';
     }
     const ph = g.phase;
     const hours = Math.floor(((ph * 24 + 6) % 24));

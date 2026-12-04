@@ -32,6 +32,10 @@
   background: var(--feuille); color: var(--encre); border: var(--trait) solid var(--encre);
   font-family: var(--font-title); font-weight: 700; font-size: 12px;
 }
+/* Nom du phare tronqué si la place manque ; la distance, elle, reste toujours lisible. */
+#boussole .cap-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#boussole .cap-dist { flex: none; }
+#boussole .cap-dist:not(:empty)::before { content: '· '; }
 #boussole .fleche { display: inline-flex; width: 16px; height: 16px; transition: transform .1s linear; color: var(--orange); }
 #boussole .fleche svg { width: 100%; height: 100%; fill: currentColor; stroke: var(--encre); stroke-width: 1.2; stroke-linejoin: round; }
 
@@ -99,6 +103,9 @@
 /* Téléphone couché (écran bas) : le suivi des objectifs passe en haut au centre, hors des boutons MINER et POSER. */
 @media (max-height: 450px) {
   .tactile-on #suivi { top: max(8px, env(safe-area-inset-top)); right: auto; left: 50%; transform: translateX(-50%); width: min(230px, calc(100vw - 2 * 150px)); }
+  /* La colonne des cotes reste à droite du suivi centré, sans jamais le chevaucher. */
+  .tactile-on #haut { max-width: calc((100vw - min(230px, calc(100vw - 2 * 150px))) / 2 - 20px); }
+  .tactile-on #haut .cote { max-width: 100%; }
   .tactile-on #toasts { top: 124px; }
   #banniere { top: 30%; }
 }

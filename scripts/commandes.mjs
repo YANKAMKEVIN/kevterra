@@ -249,6 +249,9 @@ for (const [label, device] of [['iPhone SE couché', { ...devices['iPhone SE'], 
     check(bad.length === 0, `commandes de jeu et barre rapide${bad.length ? ' : ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
     // Rien ne se recouvre : suivi des objectifs, boussole, boutons, joystick et barre rapide.
     const overlaps = await page.evaluate(() => {
+      // Pire cas, indépendant du monde tiré : le nom de phare le plus long et une distance à quatre chiffres.
+      const nom = document.querySelector('#boussole .cap-nom'), dist = document.querySelector('#boussole .cap-dist');
+      if (nom && dist) { nom.textContent = 'Phare du Désert ocre'; dist.textContent = '9999 m'; }
       const els = [...document.querySelectorAll('#suivi, #haut, #barre, #joy, #tactile .tbtn')].filter((e) => e.getClientRects().length);
       const out = [];
       for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
