@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionRetour } from '../src/native/retour';
 import { checkWww, jsRefs } from '../mobile/www-check.mjs';
+import { CSS } from './support/css';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -60,7 +61,9 @@ describe('appli Android', () => {
 
   it('le jeu ne charge aucune police ni aucun script depuis Internet', () => {
     expect(read('index.html')).not.toMatch(/(src|href)="(https?:)?\/\//);
-    expect(read('src/ui/style.css')).not.toMatch(/@import\s+url\(\s*['"]?https?:/);
+    expect(CSS).not.toMatch(/@import\s+url\(\s*['"]?https?:/);
+    expect(CSS).not.toMatch(/url\(\s*['"]?(https?:)?\/\//);
+    expect(read('src/ui/atlas/identite.ts')).not.toMatch(/https?:\/\//);
   });
 
   it("icônes et écran de démarrage présents pour toutes les densités", () => {

@@ -1,33 +1,47 @@
 /** Écrans : titre, pause, fin. */
 import { Game } from '../game/game';
-import { PHARES } from '../game/phares';
+import { ACTE1_PHARES, PHARES } from '../game/phares';
 import { nextReward, performanceLine, winTitle } from '../game/praise';
 import { SaveData } from '../save/save';
+import { cartouche, echelle, legendePhares } from './atlas/symboles';
 import { h } from './dom';
 
 export interface TitleHooks { onContinue(): void; onNew(seed: string): void; onOptions(): void }
 
-export function titleScreen(save: SaveData | null, hooks: TitleHooks): HTMLElement {
+/** Verbes de l'atlas : on ne « joue » pas, on part en relevé. */
+export const VERBE_PARTIR = 'Partir en relevé';
+export const VERBE_REPRENDRE = 'Reprendre le relevé';
+
+/**
+ * Écran titre : une feuille d'atlas. En haut le cartouche et la légende des phares (teintés quand ils sont
+ * allumés), au milieu une lucarne sur le monde, en bas l'unique bouton d'action et les entrées discrètes.
+ */
+export function titleScreen(save: SaveData | null, hooks: TitleHooks, feuille = 2026): HTMLElement {
   const seedInput = h('input', { type: 'text', placeholder: 'Graine (facultatif)', maxlength: 24, 'aria-label': 'Graine du monde' });
   const nouveau = () => { if (save && !confirmNew()) return; hooks.onNew(seedInput.value); };
-  // Un seul gros bouton d'action (« Jouer », ou « Continuer » s'il y a un monde) : le reste en discret.
+  // Un seul gros bouton d'action (« Partir en relevé », ou « Reprendre le relevé » s'il y a un monde) : le reste en discret.
   let principal: HTMLElement;
+  const lit = save ? save.lit.map(Boolean) : [];
   if (save) {
     const mins = Math.round(save.playSeconds / 60);
-    const lit = save.lit.filter(Boolean).length;
-    principal = h('button', { class: 'btn or principal', id: 'b-continuer', onclick: () => hooks.onContinue() },
-      'Continuer', h('small', { text: `${lit}/${save.lit.length} phares · ${mins} min de jeu` }));
-  } else principal = h('button', { class: 'btn or principal', id: 'b-nouveau', text: 'Jouer', onclick: nouveau });
+    principal = h('button', { class: 'btn action principal', id: 'b-continuer', onclick: () => hooks.onContinue() },
+      VERBE_REPRENDRE, h('small', { text: `${lit.filter(Boolean).length}/${save.lit.length} phares · ${mins} min de terrain` }));
+  } else principal = h('button', { class: 'btn action principal', id: 'b-nouveau', text: VERBE_PARTIR, onclick: nouveau });
   const secondaires = h('div', { class: `secondaires${save ? '' : ' seul'}` });
   if (save) secondaires.append(h('button', { class: 'btn', id: 'b-nouveau', text: 'Nouveau monde', 'aria-label': 'Nouveau monde (remplace la partie)', onclick: nouveau }));
   secondaires.append(h('button', { class: 'btn', text: 'Options', onclick: () => hooks.onOptions() }), h('div', { class: 'graine' }, seedInput));
   if (!save) secondaires.prepend(secondaires.lastChild as Node);
-  const phares = h('div', { class: 'phares' });
-  PHARES.forEach((p, i) => phares.append(h('i', { style: `color:${p.couleur};animation-delay:${i * 0.3}s` })));
-  return h('div', { id: 'titre' },
-    h('div', { class: 'tete' }, h('div', { class: 'logo', text: 'KEVTERRA' }), h('div', { class: 'sous', text: 'Les Cinq Phares' }), phares),
+  // Le sixième phare n'entre dans la légende qu'une fois l'acte I accompli.
+  const acte1 = lit.length >= ACTE1_PHARES && lit.slice(0, ACTE1_PHARES).every(Boolean);
+  const nombre = acte1 ? PHARES.length : ACTE1_PHARES;
+  const legende = h('div', { class: 'legende' }, h('div', { class: 'l-titre', text: 'Légende des phares' }), legendePhares(lit, nombre, nombre).root);
+  return h('div', { id: 'titre', class: save ? 'reprise' : '' },
+    h('div', { class: 'feuille haut' }, h('div', { class: 'derive' }), cartouche('Atlas de l’archipel · Planche I'), legende),
+    h('div', { class: 'lucarne', 'aria-hidden': 'true' },
+      h('span', { class: 'repere no', text: `Feuille n° ${feuille}` }), h('span', { class: 'repere se', text: '1 bloc = 1 m' })),
+    h('div', { class: 'feuille bas' }, h('div', { class: 'derive' })),
     principal, secondaires,
-    h('div', { class: 'pied', text: 'Explore, récolte, construis et rallume les cinq phares de l’archipel.' }));
+    h('div', { class: 'pied' }, echelle(), h('span', { text: 'Explore, récolte, construis et rallume les cinq phares de l’archipel.' })));
 }
 
 let confirmArmed = 0;
@@ -43,9 +57,9 @@ function confirmNew(): boolean {
 
 export interface PauseHooks { onResume(): void; onMenu(tab: 'carnet' | 'options'): void; onQuit(): void }
 export function pauseScreen(hooks: PauseHooks): HTMLElement {
-  return h('div', { class: 'ecran', id: 'pause' }, h('div', { class: 'menu' },
-    h('div', { class: 'logo', style: 'font-family:var(--font-title);font-size:42px;text-align:center;color:var(--gold)', text: 'Pause' }),
-    h('button', { class: 'btn or', text: 'Reprendre', onclick: () => hooks.onResume() }),
+  return h('div', { class: 'ecran', id: 'pause', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Halte' }, h('div', { class: 'menu' },
+    h('div', { class: 'entete' }, h('div', { class: 'ref', text: 'Relevé suspendu' }), h('div', { class: 'logo', text: 'Halte' })),
+    h('button', { class: 'btn action', text: 'Reprendre', onclick: () => hooks.onResume() }),
     h('button', { class: 'btn', text: 'Carnet du Faiseur', onclick: () => hooks.onMenu('carnet') }),
     h('button', { class: 'btn', text: 'Options', onclick: () => hooks.onMenu('options') }),
     h('button', { class: 'btn', text: 'Sauvegarder et quitter', onclick: () => hooks.onQuit() })));
@@ -73,8 +87,8 @@ export function endScreen(g: Game, playSeconds: number, onContinue: () => void, 
         ...(finale ? [['Gerbes moissonnées', String(st['recolte:ble'] ?? 0)], ['Lainards nés', String(st.naissances ?? 0)]] : []),
         ['Distance', `${((st.distance ?? 0) / 1000).toFixed(1)} km`],
       ].map(([k, v]) => h('div', {}, h('b', { text: v }), k))), 4),
-    at(h('p', { class: 'suite', text: `➜ ${nextReward(g.done, finale)}` }), 5),
-    at(h('button', { class: 'btn or', text: 'Continuer à bâtir', onclick: onContinue }), 5));
+    at(h('p', { class: 'suite', text: nextReward(g.done, finale) }), 5),
+    at(h('button', { class: 'btn action', text: 'Continuer à bâtir', onclick: onContinue }), 5));
   box.append(f);
   return h('div', { class: 'ecran', id: 'fin', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Bilan de l’acte' }, box);
 }

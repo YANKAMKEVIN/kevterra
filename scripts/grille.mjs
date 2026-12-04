@@ -2,7 +2,7 @@
  * Grille top 10 des jeux mobiles, vérifiée dans Chromium sur téléphone debout (Pixel 7 et 360 × 640) :
  * un seul gros bouton d'accueil sous le pouce (240 × 52 au moins, centré entre 72 et 79 % de la hauteur),
  * un seul toucher avant de jouer, main fantôme sur le joystick qui laisse passer le doigt, premier pas
- * en moins de 10 s après « Jouer », main effacée pour de bon, textes à 4,5:1 au moins, cibles de 44 px,
+ * en moins de 10 s après « Partir en relevé », main effacée pour de bon, textes à 4,5:1 au moins, cibles de 44 px,
  * bilan de fin qui arrive en file (prochaine récompense en dernier), échec qui dit pourquoi.
  * Usage : npm run build && npm run grille
  */
@@ -84,8 +84,8 @@ for (const [label, device] of PHONES) {
     const centre = (go.y + go.h / 2) / H;
     check(go.w >= 240 && go.h >= 52, `bouton principal : ${Math.round(go.w)} × ${Math.round(go.h)} px (au moins 240 × 52)`);
     check(centre >= 0.72 && centre <= 0.79, `bouton principal centré à ${(centre * 100).toFixed(1)} % de la hauteur (entre 72 et 79 %)`);
-    const title = await page.evaluate(() => ({ or: document.querySelectorAll('#titre .btn.or').length, label: document.querySelector('#titre .principal').textContent.trim(), id: document.querySelector('#titre .principal').id }));
-    check(title.or === 1 && title.label === 'Jouer' && title.id === 'b-nouveau', `un seul bouton d'action, « ${title.label} » (les autres en discret)`);
+    const title = await page.evaluate(() => ({ or: document.querySelectorAll('#titre .btn.action').length, label: document.querySelector('#titre .principal').textContent.trim(), id: document.querySelector('#titre .principal').id }));
+    check(title.or === 1 && title.label === 'Partir en relevé' && title.id === 'b-nouveau', `un seul bouton d'action, « ${title.label} » (les autres en discret)`);
     const small = await page.evaluate(() => [...document.querySelectorAll('#titre button, #titre input')].map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
     check(small === 0, 'accueil : toutes les cibles font au moins 44 px');
     for (const c of await textColors(page, '#titre .principal, #titre .secondaires .btn, #titre .pied')) {
@@ -93,7 +93,7 @@ for (const [label, device] of PHONES) {
       check(r >= 4.5, `accueil : « ${c.t} » lisible (${r.toFixed(1)}:1 sur le décor le plus clair)`);
     }
 
-    // Un seul toucher avant de jouer : « Jouer », puis le chargement du monde, et la main est là.
+    // Un seul toucher avant de jouer : « Partir en relevé », puis le chargement du monde, et la main est là.
     const tJouer = Date.now();
     await tapAt(cdp, go.x + go.w / 2, go.y + go.h / 2);
     const touches = 1;
@@ -107,12 +107,12 @@ for (const [label, device] of PHONES) {
       const x = m.x + m.width / 2, y = m.y + m.height / 2;
       return { shown: !c.classList.contains('cache'), pe: getComputedStyle(c).pointerEvents, mainPe: getComputedStyle(c.querySelector('.main')).pointerEvents,
         onJoy: x > j.left && x < j.right && m.y < j.bottom && m.bottom > j.top, through: document.elementFromPoint(x, y)?.closest('#joy') !== null,
-        text: c.querySelector('.bulle').textContent, dim: getComputedStyle(c.querySelector('.spot')).boxShadow.includes('rgba(8, 6, 12, 0.55)') };
+        text: c.querySelector('.note').textContent, dim: getComputedStyle(c.querySelector('.spot')).boxShadow.includes('rgba(30, 30, 30, 0.55)') };
     });
     check(coach.shown, `main fantôme montrée au premier lancement (« ${coach.text} »)`);
     check(coach.pe === 'none' && coach.mainPe === 'none' && coach.through, 'la main ne prend aucun toucher : sous elle, le doigt atteint le joystick');
     check(coach.onJoy && coach.dim, 'la main désigne le joystick, éclairé ; le reste de l\'écran est assombri');
-    const bulle = (await textColors(page, '#coach .bulle'))[0];
+    const bulle = (await textColors(page, '#coach .note'))[0];
     check(ratio(rgba(bulle.fg), onWhite(bulle.bg)) >= 4.5, `consigne lisible (${ratio(rgba(bulle.fg), onWhite(bulle.bg)).toFixed(1)}:1)`);
 
     // Premier geste, là où la main le montre (en haut du joystick, à travers la main).
@@ -122,7 +122,7 @@ for (const [label, device] of PHONES) {
     const pas = await page.evaluate(() => window.__kevterra.game.stats.distance ?? 0);
     const dt = (Date.now() - tJouer) / 1000;
     check(walked, `premier geste au joystick, doigt posé à travers la main (${pas.toFixed(1)} blocs parcourus)`);
-    check(dt < 10, `premier geste ${dt.toFixed(1)} s après « Jouer » (moins de 10 s ; ${((Date.now() - t0) / 1000).toFixed(1)} s depuis l'ouverture)`);
+    check(dt < 10, `premier geste ${dt.toFixed(1)} s après « Partir en relevé » (moins de 10 s ; ${((Date.now() - t0) / 1000).toFixed(1)} s depuis l'ouverture)`);
     await page.waitForFunction(() => document.getElementById('coach').classList.contains('cache'), null, { timeout: 3000 }).catch(() => {});
     const after = await page.evaluate(() => ({ hidden: document.getElementById('coach').classList.contains('cache'), opt: JSON.parse(localStorage.getItem('kevterra.options') || '{}').guide, game: window.__kevterra.game.guideDone }));
     check(after.hidden && after.opt === true && after.game, 'la main s\'efface après le premier geste ; retenu sur l\'appareil et dans la sauvegarde');
@@ -130,7 +130,7 @@ for (const [label, device] of PHONES) {
     // Commandes de jeu : 44 px au moins (la barre rapide debout, 9 cases de 36 px, attend la décision de Kevin).
     const bad = await page.evaluate(() => [...document.querySelectorAll('#tactile .tbtn, #joy')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, w: r.width, h: r.height }; }).filter((r) => r.w < 44 || r.h < 44));
     check(bad.length === 0, `commandes de jeu d'au moins 44 px${bad.length ? ' : ' + JSON.stringify(bad) : ''}`);
-    for (const c of await textColors(page, '#suivi h4, #suivi .q span, #suivi .q b, #haut .pastille')) {
+    for (const c of await textColors(page, '#suivi h4, #suivi .q span, #suivi .q b, #haut .cote')) {
       const r = ratio(rgba(c.fg), onWhite(c.bg));
       check(r >= 4.5, `jeu : « ${c.t} » lisible (${r.toFixed(1)}:1)`);
     }
@@ -144,7 +144,7 @@ for (const [label, device] of PHONES) {
     // Victoire : bilan en file (300 ms), surtitre qui varie, prochaine récompense en dernier, pas de « Revanche ».
     await page.evaluate(() => window.__kevterra.game.emit({ t: 'end' }));
     await page.waitForSelector('#fin', { timeout: 15000 });
-    await steady(page, '#fin .btn.or');
+    await steady(page, '#fin .btn.action');
     const fin = await page.evaluate(() => {
       const kids = [...document.querySelectorAll('#fin .fin > *')];
       return { delays: kids.map((k) => getComputedStyle(k).animationDelay), classes: kids.map((k) => k.className || k.tagName), text: document.getElementById('fin').textContent, btn: [...document.querySelectorAll('#fin button')].map((b) => b.textContent) };
@@ -158,17 +158,17 @@ for (const [label, device] of PHONES) {
       const r = ratio(rgba(c.fg), onWhite(c.bg));
       check(r >= 4.5, `bilan : « ${c.t} » lisible (${r.toFixed(1)}:1)`);
     }
-    const fb = await box(page, '#fin .btn.or');
+    const fb = await box(page, '#fin .btn.action');
     check(fb.w >= 44 && fb.h >= 44, `bouton du bilan : ${Math.round(fb.w)} × ${Math.round(fb.h)} px`);
-    await page.click('#fin .btn.or');
+    await page.click('#fin .btn.action');
 
     // Au retour sur l'appareil : « Continuer » au titre, et plus de main.
     await page.evaluate(() => window.__kevterra.quitToTitle());
     await page.reload();
     await page.waitForFunction(() => window.__kevterra && !document.getElementById('chargement'), null, { timeout: 60000 });
     await steady(page, '#titre .principal');
-    const back = await page.evaluate(() => ({ id: document.querySelector('#titre .principal').id, or: document.querySelectorAll('#titre .btn.or').length }));
-    check(back.id === 'b-continuer' && back.or === 1, 'au retour : un seul bouton d\'action, « Continuer »');
+    const back = await page.evaluate(() => ({ id: document.querySelector('#titre .principal').id, or: document.querySelectorAll('#titre .btn.action').length }));
+    check(back.id === 'b-continuer' && back.or === 1, 'au retour : un seul bouton d\'action, « Reprendre le relevé »');
     const c2 = await box(page, '#titre .principal');
     await tapAt(cdp, c2.x + c2.w / 2, c2.y + c2.h / 2);
     await page.waitForFunction(() => window.__kevterra.state === 'jeu' && !window.__kevterra.loading, null, { timeout: 60000 });

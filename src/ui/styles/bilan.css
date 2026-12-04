@@ -1,0 +1,44 @@
+/* Halte (pause) et bilan de fin d'acte : deux feuilles volantes de l'atlas. */
+#pause .menu {
+  padding: 16px; background-color: var(--feuille); background-image: var(--courbes-pales); background-size: var(--tuile, 600px);
+  border: 2px solid var(--encre); box-shadow: 6px 6px 0 rgba(30, 30, 30, 0.45);
+}
+#pause .entete { margin-bottom: 4px; }
+#pause .entete .ref { font-family: var(--font-title); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--encre-2); }
+#pause .entete .logo { font-family: var(--font-title); font-weight: 700; font-size: 40px; line-height: 1.05; letter-spacing: -0.03em; color: var(--encre); }
+@media (max-height: 450px) {
+  #pause .menu { width: min(560px, 100%); display: grid; grid-template-columns: 1fr 1fr; }
+  #pause .entete { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; }
+  #pause .entete .logo { font-size: 30px; }
+}
+
+.fin { display: grid; gap: 12px; padding: 20px; text-align: left; overflow: auto; }
+.fin p { margin: 0; line-height: 1.45; }
+.fin .surtitre { font-family: var(--font-title); font-weight: 700; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rouille); }
+.fin h2 { margin: 0; font-family: var(--font-title); font-weight: 700; font-size: clamp(26px, 6.4vw, 46px); line-height: 1.05; letter-spacing: -0.03em; color: var(--encre); }
+/* Les cinq teintes des phares, en bandeau de légende sous le titre. */
+.fin h2::after {
+  content: ''; display: block; height: 8px; margin-top: 10px; border: var(--trait) solid var(--encre);
+  background: linear-gradient(90deg, #7be08a 0 20%, #f0a24b 20% 40%, #a8e6ff 40% 60%, #2ee8b0 60% 80%, #ff8ad8 80%);
+}
+.fin .exploit { font-weight: 600; font-size: 16px; color: var(--encre); }
+.fin .suite { padding-left: 10px; border-left: 4px solid var(--foret); font-weight: 600; color: var(--foret); }
+.fin .btn { justify-self: start; min-width: min(280px, 100%); }
+/* Les éléments du bilan arrivent en file, un toutes les 300 ms ; la prochaine récompense en dernier. */
+.fin > * { animation: arrive .42s cubic-bezier(.2, 1.2, .4, 1) backwards; animation-delay: calc(var(--i, 0) * .3s); }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .fin > * { animation-duration: .01s; animation-delay: 0s; } }
+/* Chiffres du relevé : un tableau de cotes. */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--encre); border-left: 1px solid var(--encre); }
+.stats div { padding: 8px; background: var(--papier-2); color: var(--encre-2); border-right: 1px solid var(--encre); border-bottom: 1px solid var(--encre); font-size: 11px; line-height: 1.3; }
+.stats b { display: block; font-family: var(--font-title); font-weight: 700; font-size: 19px; color: var(--encre); }
+/* Téléphone couché : le bilan tient en une feuille, les cotes sur une seule ligne. */
+@media (max-height: 450px) {
+  .fin { gap: 8px; padding: 12px 18px; }
+  .fin h2 { font-size: 26px; }
+  .fin h2::after { height: 6px; margin-top: 6px; }
+  .fin p { line-height: 1.35; }
+  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stats div { padding: 5px 6px; }
+  .stats b { font-size: 16px; }
+}

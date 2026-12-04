@@ -1,0 +1,106 @@
+/* HUD : la marge de la carte. Cotes d'arpenteur, case de légende, carroyage de la barre rapide. Fonds papier presque opaques (97 %). */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: var(--encre); }
+#viseur { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+#viseur::before, #viseur::after { content: ''; position: absolute; background: var(--papier); box-shadow: 0 0 0 1px var(--encre); }
+#viseur::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+#viseur::after { top: 10px; left: 2px; height: 2px; width: 18px; }
+#minage { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); width: 60px; height: 7px; background: var(--papier); border: 1px solid var(--encre); overflow: hidden; opacity: 0; }
+#minage i { display: block; height: 100%; background: var(--orange); width: 0; }
+
+/* Barre rapide : neuf mailles numérotées. */
+#barre {
+  position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; background: var(--feuille); border: 2px solid var(--encre); border-right-width: 1px; border-bottom-width: 1px; pointer-events: auto;
+}
+#vie {
+  position: absolute; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px); transform: translateX(-50%);
+  display: flex; gap: 2px; padding: 3px 5px; background: var(--feuille); border: var(--trait) solid var(--encre);
+}
+#vie span { width: 18px; height: 16px; background: no-repeat center/contain; }
+#nom-objet {
+  position: absolute; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px); transform: translateX(-50%);
+  padding: 2px 8px; background: var(--feuille); border: 1px solid var(--encre);
+  font-family: var(--font-title); font-weight: 700; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  opacity: 0; transition: opacity .3s;
+}
+#nom-objet:empty { display: none; }
+
+/* Cotes : cap vers le phare et heure du jour, comme des annotations en marge. */
+#haut { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; }
+.cote {
+  display: flex; gap: 7px; align-items: center; padding: 5px 9px; white-space: nowrap;
+  background: var(--feuille); color: var(--encre); border: var(--trait) solid var(--encre);
+  font-family: var(--font-title); font-weight: 700; font-size: 12px;
+}
+#boussole .fleche { display: inline-flex; width: 16px; height: 16px; transition: transform .1s linear; color: var(--orange); }
+#boussole .fleche svg { width: 100%; height: 100%; fill: currentColor; stroke: var(--encre); stroke-width: 1.2; stroke-linejoin: round; }
+
+/* Suivi des objectifs : une case de légende. */
+#suivi {
+  position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: 250px;
+  background: var(--feuille); border: var(--trait) solid var(--encre); font-size: 13px;
+}
+#suivi h4 {
+  margin: 0; padding: 5px 9px; background: var(--encre); color: var(--papier);
+  font-family: var(--font-title); font-weight: 700; font-size: 12px; letter-spacing: 0.03em;
+}
+#suivi .q { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 9px; color: var(--encre); font-weight: 600; }
+#suivi .q + .q { border-top: 1px dotted var(--encre-2); }
+#suivi .q.ok { color: var(--foret); text-decoration: line-through; }
+#suivi .q b { font-family: var(--font-title); font-weight: 700; font-size: 0.92em; color: var(--encre-2); }
+
+/* Notifications : des fiches glissées en marge, liseré de couleur à gauche. */
+#toasts { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 5px; align-items: center; }
+.toast {
+  max-width: 90vw; padding: 7px 14px 7px 10px; text-align: left;
+  background: var(--feuille); color: var(--encre); border: var(--trait) solid var(--encre); border-left: 7px solid var(--encre);
+  font-weight: 600; font-size: 14px; line-height: 1.3; animation: monte 3.6s ease forwards;
+}
+.toast.good { border-left-color: var(--foret); }
+.toast.warn { border-left-color: var(--orange); border-style: dashed; border-left-style: solid; }
+@keyframes monte { 0% { opacity: 0; transform: translateY(-8px); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Bandeau d'évènement : un cartouche tamponné, bande à la teinte du phare ou du chapitre. */
+#banniere {
+  position: absolute; top: 24%; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(92vw, 560px);
+  padding: 10px 16px 10px 14px; text-align: left; pointer-events: none; opacity: 0;
+  background: var(--feuille); border: 2px solid var(--encre); border-left: 12px solid var(--teinte, var(--orange));
+  box-shadow: inset 0 0 0 3px var(--feuille), inset 0 0 0 4px var(--encre), 5px 5px 0 rgba(30, 30, 30, 0.45);
+}
+#banniere:empty { display: none; }
+#banniere.vue { animation: banniere 5s ease forwards; }
+#banniere .grand { font-family: var(--font-title); font-weight: 700; font-size: clamp(20px, 5.2vw, 36px); line-height: 1.1; letter-spacing: -0.02em; color: var(--encre); }
+#banniere .petit { margin-top: 4px; font-weight: 600; font-size: 14px; line-height: 1.35; color: var(--encre); }
+@keyframes banniere { 0% { opacity: 0; transform: translate(-50%, 12px) scale(0.97); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+#voile { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255, 0, 0, 0) 50%, rgba(170, 20, 30, 0.55) 100%); opacity: 0; transition: opacity .25s; }
+
+.tactile-on #haut { left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; flex-direction: column; align-items: flex-end; gap: 6px; }
+.tactile-on #suivi { top: calc(max(10px, env(safe-area-inset-top)) + 84px); }
+@media (max-width: 760px) {
+  .cote { font-size: 11px; padding: 5px 8px; }
+  .toast { font-size: 13px; padding: 6px 10px 6px 8px; }
+  #toasts { top: 74px; }
+  #barre .case { width: 36px; height: 36px; }
+  #barre .case img { width: 28px; height: 28px; }
+  #suivi { width: 190px; font-size: 11.5px; top: 70px; }
+  #suivi h4 { font-size: 11px; padding: 4px 7px; }
+  #suivi .q { padding: 3px 7px; }
+  #vie span { width: 14px; height: 13px; }
+  #vie { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 46px); padding: 2px 4px; }
+  #nom-objet { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); }
+  .tactile-on #barre { bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+/* Téléphone couché : cases d'au moins 44 px, au doigt. */
+@media (max-width: 760px) and (min-width: 500px) {
+  #barre .case { width: 44px; height: 44px; }
+  #barre .case img { width: 34px; height: 34px; }
+  #vie { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px); }
+}
+/* Téléphone couché (écran bas) : le suivi des objectifs passe en haut au centre, hors des boutons MINER et POSER. */
+@media (max-height: 450px) {
+  .tactile-on #suivi { top: max(8px, env(safe-area-inset-top)); right: auto; left: 50%; transform: translateX(-50%); width: min(230px, calc(100vw - 2 * 150px)); }
+  .tactile-on #toasts { top: 124px; }
+  #banniere { top: 30%; }
+}
+/* Téléphone debout : les notifications passent sous le suivi des objectifs, sans le recouvrir. */
+@media (max-width: 760px) and (min-height: 451px) { .tactile-on #toasts { top: max(34%, 248px); } }

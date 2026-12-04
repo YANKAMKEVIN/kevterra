@@ -2,10 +2,10 @@
   "appId": "dev.kevin.kevterra",
   "appName": "KEVTERRA",
   "webDir": "dist",
-  "backgroundColor": "#0b0a10",
+  "backgroundColor": "#F1EDE1",
   "loggingBehavior": "debug",
   "android": {
-    "backgroundColor": "#0b0a10",
+    "backgroundColor": "#F1EDE1",
     "allowMixedContent": false,
     "captureInput": false
   },
@@ -16,7 +16,7 @@
     }
   },
   "ios": {
-    "backgroundColor": "#0b0a10",
+    "backgroundColor": "#F1EDE1",
     "contentInset": "never",
     "scrollEnabled": false,
     "limitsNavigationsToAppBoundDomains": false
