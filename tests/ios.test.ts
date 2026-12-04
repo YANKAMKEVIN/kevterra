@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { buildNumber, PLIST_KEYS, setPlist, setVersion } from '../mobile/ios.mjs';
+import { CSS } from './support/css';
 
 const ROOT = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -50,7 +51,7 @@ describe('appli iOS', () => {
 
   it("les marges de l'encoche et de la barre d'accueil sont respectées par l'interface", () => {
     expect(read('index.html')).toMatch(/viewport-fit=cover/);
-    const css = read('src/ui/style.css');
+    const css = CSS;
     expect(css).toMatch(/env\(safe-area-inset-(top|left)/);
     expect(css).toMatch(/env\(safe-area-inset-(bottom|right)/);
   });

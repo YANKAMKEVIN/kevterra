@@ -67,10 +67,10 @@ await step('Manette : écran titre, partie, menus', async () => {
   await ready(page);
   await page.fill('.graine input', 'manette');
   await page.evaluate(() => document.activeElement?.blur());
-  // Écran titre : la croix déplace le focus jusqu'au bouton principal « Jouer », A le choisit.
-  for (let i = 0; i < 4 && (await st(page)).focus !== 'Jouer'; i++) await tap(page, BTN.BAS);
+  // Écran titre : la croix déplace le focus jusqu'au bouton principal « Partir en relevé », A le choisit.
+  for (let i = 0; i < 4 && (await st(page)).focus !== 'Partir en relevé'; i++) await tap(page, BTN.BAS);
   let s = await st(page);
-  check(s.focus === 'Jouer', `titre : la croix atteint « Jouer » (focus « ${s.focus} »)`);
+  check(s.focus === 'Partir en relevé', `titre : la croix atteint « Partir en relevé » (focus « ${s.focus} »)`);
   await tap(page, BTN.A);
   await playing(page);
   check(true, 'titre : A lance la partie');
@@ -249,6 +249,9 @@ for (const [label, device] of [['iPhone SE couché', { ...devices['iPhone SE'], 
     check(bad.length === 0, `commandes de jeu et barre rapide${bad.length ? ' : ' + JSON.stringify(bad.slice(0, 4)) : ''}`);
     // Rien ne se recouvre : suivi des objectifs, boussole, boutons, joystick et barre rapide.
     const overlaps = await page.evaluate(() => {
+      // Pire cas, indépendant du monde tiré : le nom de phare le plus long et une distance à quatre chiffres.
+      const nom = document.querySelector('#boussole .cap-nom'), dist = document.querySelector('#boussole .cap-dist');
+      if (nom && dist) { nom.textContent = 'Phare du Désert ocre'; dist.textContent = '9999 m'; }
       const els = [...document.querySelectorAll('#suivi, #haut, #barre, #joy, #tactile .tbtn')].filter((e) => e.getClientRects().length);
       const out = [];
       for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {

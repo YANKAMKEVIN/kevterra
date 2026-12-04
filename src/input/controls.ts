@@ -167,8 +167,10 @@ export class Controls {
     const sauter = btn('t-sauter', 'SAUTER');
     const miner = btn('t-miner', 'MINER');
     const poser = btn('t-poser', 'POSER');
-    const sac = btn('t-sac', '🎒');
+    const sac = btn('t-sac', '');
+    sac.setAttribute('aria-label', 'Sac');
     const pause = btn('t-pause', '☰');
+    pause.setAttribute('aria-label', 'Pause');
     this.touchLayer = h('div', { id: 'tactile', class: 'cache' }, regard, joy, sauter, miner, poser, sac, pause);
     document.body.append(this.touchLayer);
 

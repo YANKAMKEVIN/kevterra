@@ -10,6 +10,11 @@ const COL: Record<number, [number, number, number]> = {
   [B.Mousse]: [58, 125, 85], [B.FeuillesSaule]: [74, 125, 68], [B.Gravier]: [125, 118, 113], [B.Basalte]: [74, 70, 83], [B.Cactus]: [79, 154, 67],
 };
 
+/** Teintes de l'atlas (les mêmes que les jetons CSS). */
+const PAPIER = '#E6E0CF', ENCRE = '#1E1E1E', ORANGE = '#D9622B';
+/** Pas du carroyage tracé sur la carte, en blocs. */
+const MAILLE = 64;
+
 export class MapCache {
   private tiles = new Map<string, ImageData>();
 
@@ -35,7 +40,7 @@ export class MapCache {
     const size = radius * 2;
     cv.width = cv.height = size;
     const ctx = cv.getContext('2d')!;
-    ctx.fillStyle = '#10141c';
+    ctx.fillStyle = PAPIER;
     ctx.fillRect(0, 0, size, size);
     const ox = Math.floor(g.body.x) - radius, oz = Math.floor(g.body.z) - radius;
     for (const [k, img] of this.tiles) {
@@ -44,6 +49,13 @@ export class MapCache {
       if (px < -CHUNK || pz < -CHUNK || px > size || pz > size) continue;
       ctx.putImageData(img, px, pz);
     }
+    // Carroyage : une maille tous les 64 blocs, calée sur les coordonnées du monde.
+    ctx.strokeStyle = 'rgba(30, 30, 30, 0.28)';
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let x = MAILLE - (((ox % MAILLE) + MAILLE) % MAILLE); x < size; x += MAILLE) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, size); }
+    for (let z = MAILLE - (((oz % MAILLE) + MAILLE) % MAILLE); z < size; z += MAILLE) { ctx.moveTo(0, z + 0.5); ctx.lineTo(size, z + 0.5); }
+    ctx.stroke();
     g.world.gen.sites.forEach((s, i) => {
       const unlocked = i <= g.compassTarget() || g.lit[i] || g.compassTarget() < 0;
       if (!unlocked) return;
@@ -51,15 +63,15 @@ export class MapCache {
       const out = px < 4 || pz < 4 || px > size - 4 || pz > size - 4;
       px = Math.max(5, Math.min(size - 5, px)); pz = Math.max(5, Math.min(size - 5, pz));
       ctx.fillStyle = PHARES[i].couleur;
-      ctx.strokeStyle = '#000';
+      ctx.strokeStyle = ENCRE;
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(px, pz, out ? 3.5 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (g.lit[i]) { ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(px, pz, 8, 0, Math.PI * 2); ctx.stroke(); }
+      if (g.lit[i]) { ctx.strokeStyle = ENCRE; ctx.beginPath(); ctx.arc(px, pz, 8, 0, Math.PI * 2); ctx.stroke(); }
     });
     ctx.save();
     ctx.translate(radius, radius);
     ctx.rotate(-g.yaw);
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = ORANGE; ctx.strokeStyle = ENCRE; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(0, 2); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }

@@ -1,10 +1,5 @@
 /** Point d'entrée navigateur : écrans, boucle de jeu à pas fixe, sauvegarde automatique. */
-import '@fontsource/lilita-one/400.css';
-import '@fontsource/nunito/600.css';
-import '@fontsource/nunito/700.css';
-import '@fontsource/nunito/800.css';
-import '@fontsource/nunito/900.css';
-import './ui/style.css';
+import { poserIdentite } from './ui/atlas/identite';
 import { Audio } from './audio/audio';
 import { Bot } from './bot/bot';
 import { seedFromText } from './core/rng';
@@ -30,7 +25,7 @@ type State = 'titre' | 'jeu' | 'menu' | 'pause' | 'fin';
 const STEP = 1 / 60;
 const params = new URLSearchParams(location.search);
 /** Texte de l'écran de chargement (démarrage et nouveau monde). */
-const LOADING_TEXT = 'Génération du monde…';
+const LOADING_TEXT = 'Levé du terrain…';
 
 class App {
   state: State = 'titre';
@@ -58,6 +53,7 @@ class App {
   private loadingFor = 0;
 
   constructor() {
+    poserIdentite();
     setLoading(LOADING_TEXT);
     const canvas = document.getElementById('vue') as HTMLCanvasElement;
     const saved = store.read();
@@ -144,7 +140,7 @@ class App {
       onContinue: () => this.continueGame(),
       onNew: (s) => this.newGame(s),
       onOptions: () => { this.menu.show('options'); this.state = 'menu'; },
-    }));
+    }, this.game.seed));
   }
 
   private startGame(g: Game): void {

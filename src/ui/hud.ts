@@ -1,23 +1,25 @@
-/** Affichage tête haute : barre rapide, cœurs, boussole, horloge, suivi d'objectifs, notifications. */
+/** Affichage tête haute, en marge de carte : barre rapide carroyée, cœurs, cote de cap, heure, case de légende des objectifs, fiches. */
 import { Game, MAX_HEALTH } from '../game/game';
 import { HOTBAR } from '../game/inventory';
 import { item } from '../game/items';
 import { PHARES } from '../game/phares';
 import { CHAPTERS, currentChapter, progress } from '../game/quests';
+import { AIGUILLE } from './atlas/symboles';
 import { clear, h } from './dom';
 import { iconURL } from './icons';
 
 const heart = (fill: string) =>
-  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'><path d='M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z' fill='#2a1020'/><path d='M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z' fill='${fill}'/><path d='M2 2h1v1H2z' fill='#ffffff' opacity='.7'/></svg>`)}")`;
-const HEART_FULL = heart('#ff4d6d'), HEART_EMPTY = heart('#4a2a3a');
-const HEART_HALF = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'><path d='M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z' fill='#2a1020'/><path d='M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z' fill='#4a2a3a'/><path d='M1 1h2v1h1v5H3V5H2V4H1z' fill='#ff4d6d'/></svg>`)}")`;
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'><path d='M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z' fill='#1E1E1E'/><path d='M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z' fill='${fill}'/><path d='M2 2h1v1H2z' fill='#F1EDE1' opacity='.8'/></svg>`)}")`;
+const HEART_FULL = heart('#D9622B'), HEART_EMPTY = heart('#CFC7B0');
+const HEART_HALF = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'><path d='M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z' fill='#1E1E1E'/><path d='M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z' fill='#CFC7B0'/><path d='M1 1h2v1h1v5H3V5H2V4H1z' fill='#D9622B'/></svg>`)}")`;
 
 export class Hud {
   readonly root: HTMLElement;
   private slots: HTMLElement[] = [];
   private hearts: HTMLElement[] = [];
-  private compass = h('span', { class: 'fleche', text: '▲' });
-  private compassTxt = h('span');
+  private compass = h('span', { class: 'fleche', html: AIGUILLE });
+  private compassTxt = h('span', { class: 'cap-nom' });
+  private compassDist = h('span', { class: 'cap-dist' });
   private clock = h('span');
   private suivi = h('div', { id: 'suivi' });
   private toasts = h('div', { id: 'toasts' });
@@ -43,8 +45,8 @@ export class Hud {
     const vie = h('div', { id: 'vie' });
     for (let i = 0; i < MAX_HEALTH / 2; i++) { const s = h('span'); this.hearts.push(s); vie.append(s); }
     const haut = h('div', { id: 'haut' },
-      h('div', { class: 'pastille', id: 'boussole' }, this.compass, this.compassTxt),
-      h('div', { class: 'pastille' }, this.clock));
+      h('div', { class: 'cote', id: 'boussole' }, this.compass, this.compassTxt, this.compassDist),
+      h('div', { class: 'cote' }, this.clock));
     this.root = h('div', { id: 'hud' }, this.voile, h('div', { id: 'viseur' }), this.minageBar, haut, this.suivi, this.toasts, this.banner, this.nom, vie, barre);
   }
 
@@ -57,7 +59,8 @@ export class Hud {
 
   showBanner(title: string, sub: string, color: string): void {
     clear(this.banner);
-    this.banner.append(h('div', { class: 'grand', text: title, style: `color:${color}` }), h('div', { class: 'petit', text: sub }));
+    this.banner.style.setProperty('--teinte', color);
+    this.banner.append(h('div', { class: 'grand', text: title }), h('div', { class: 'petit', text: sub }));
     this.banner.classList.remove('vue');
     void this.banner.offsetWidth;
     this.banner.classList.add('vue');
@@ -105,10 +108,12 @@ export class Hud {
       const ang = Math.atan2(dx, -dz) + g.yaw;
       this.compass.style.transform = `rotate(${ang}rad)`;
       this.compass.style.color = PHARES[t].couleur;
-      this.compassTxt.textContent = `${PHARES[t].nom} · ${Math.round(Math.hypot(dx, dz))} m`;
+      this.compassTxt.textContent = PHARES[t].nom;
+      this.compassDist.textContent = `${Math.round(Math.hypot(dx, dz))} m`;
     } else {
       this.compass.style.transform = '';
       this.compassTxt.textContent = 'Les six phares brillent';
+      this.compassDist.textContent = '';
     }
     const ph = g.phase;
     const hours = Math.floor(((ph * 24 + 6) % 24));

@@ -1,0 +1,91 @@
+/* Écran titre : une feuille d'atlas. Cartouche et légende en haut, lucarne sur le monde, actions dans la marge du bas. */
+#titre { position: fixed; inset: 0; z-index: 20; --haut: 31%; --bas: 62%; --axe: 50%; --large: min(340px, calc(100% - 32px)); }
+#titre .feuille { position: absolute; left: 0; right: 0; background: var(--feuille); overflow: hidden; }
+#titre .feuille.haut {
+  top: 0; height: var(--haut);
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+}
+#titre .feuille.haut > :not(.derive) { position: relative; }
+#titre .feuille.bas { top: var(--bas); bottom: 0; }
+/* Lucarne : le monde en relief vu à travers le cadre de la carte (double filet). */
+#titre .lucarne {
+  position: absolute; left: 0; right: 0; top: var(--haut); height: calc(var(--bas) - var(--haut));
+  border: 0 solid var(--papier); border-width: 0 12px;
+  box-shadow: inset 0 0 0 2px var(--encre), inset 0 0 0 5px var(--papier), inset 0 0 0 6px var(--encre);
+  pointer-events: none;
+}
+#titre .repere {
+  position: absolute; padding: 2px 6px; background: var(--papier); color: var(--encre);
+  border: 1px solid var(--encre); font-family: var(--font-title); font-size: 10px; letter-spacing: 0.06em;
+}
+#titre .repere.no { left: 12px; top: 12px; }
+#titre .repere.se { right: 12px; bottom: 12px; }
+
+/* Un seul gros bouton d'action sous le pouce (centré à 75 % de la hauteur), le reste en entrées de légende. */
+#titre .principal {
+  position: absolute; left: var(--axe); top: 75%; translate: -50% -50%; width: var(--large); min-height: 64px;
+  display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; padding: 10px 18px;
+  font-size: 18px; letter-spacing: 0.03em; animation: tampon .34s cubic-bezier(.2, 1.3, .4, 1) backwards;
+}
+#titre .principal::before { grid-row: 1 / span 2; width: 19px; height: 17px; }
+#titre .principal small {
+  grid-column: 2; margin-top: 2px;
+  font-family: var(--font-body); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+#titre .secondaires {
+  position: absolute; left: var(--axe); top: calc(75% + 42px); translate: -50% 0; width: var(--large);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+#titre .secondaires .graine { grid-column: 1 / -1; }
+#titre .secondaires.seul .graine { grid-column: auto; }
+#titre .secondaires .btn { padding: 6px 10px; font-size: 12px; }
+#titre .pied {
+  position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; align-items: flex-end; gap: 18px; background: var(--feuille);
+  font-size: 12px; line-height: 1.35; color: var(--encre-2);
+}
+#titre .pied .echelle { flex: none; width: 96px; }
+@keyframes tampon { from { opacity: 0; transform: scale(0.92); } }
+
+/* Petit téléphone debout : le pied laisse la place aux entrées quand il y a une partie à reprendre. */
+@media (max-height: 700px) { #titre.reprise .pied { display: none; } }
+@media (max-height: 660px) and (min-height: 561px) {
+  #titre .cartouche .logo { font-size: clamp(34px, 11vw, 44px); }
+  #titre .pied .echelle { display: none; }
+}
+
+/* Écran large ou téléphone couché : cartouche et légende à gauche, lucarne et actions à droite. */
+@media (max-height: 560px), (min-aspect-ratio: 5/4) {
+  #titre { --part: 46%; --axe: 73%; --large: min(340px, calc(54% - 32px)); }
+  #titre .feuille.haut { bottom: 0; height: auto; width: var(--part); right: auto; justify-content: flex-start; gap: 14px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  #titre .feuille.bas { left: var(--part); top: 54%; }
+  #titre .lucarne { left: var(--part); top: 0; height: 54%; border-width: 12px 12px 0 0; }
+  #titre .lucarne .repere.no { top: 24px; left: 12px; }
+  #titre .lucarne .repere.se { right: 24px; }
+  #titre .cartouche .logo { font-size: clamp(34px, 5.6vw, 76px); }
+  #titre .pied { right: calc(100% - var(--part) + 16px); }
+  #titre.reprise .pied { display: flex; }
+}
+/* Téléphone couché : les entrées discrètes tiennent sur une ligne sous le bouton. */
+@media (max-height: 560px) {
+  #titre .principal { min-height: 56px; }
+  #titre .secondaires { top: calc(75% + 36px); grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #titre .secondaires.seul { grid-template-columns: 1.4fr 1fr; }
+  #titre .secondaires .graine { grid-column: auto; }
+  #titre .secondaires .btn { padding: 4px 8px; font-size: 11px; letter-spacing: 0; }
+  #titre .secondaires .btn::before { display: none; }
+}
+@media (max-height: 340px) { #titre .pied, #titre.reprise .pied { display: none; } }
+@media (prefers-reduced-motion: reduce) { #titre .principal { animation: none; } }
+/* Grand écran : la légende et le cartouche prennent leurs aises. */
+@media (min-width: 1000px) and (min-height: 600px) {
+  #titre .cartouche .ref, #titre .l-titre { font-size: 12px; }
+  #titre .phares { gap: 6px 16px; }
+  #titre .phares i { font-size: 14px; gap: 8px; }
+  #titre .picto { width: 22px; height: 22px; }
+  #titre .rose { width: 84px; height: 84px; }
+  #titre .pied { font-size: 14px; }
+  #titre .repere { font-size: 12px; }
+}
