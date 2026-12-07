@@ -5,6 +5,7 @@ import { HOTBAR, SLOTS } from '../game/inventory';
 import { item } from '../game/items';
 import { PHARES } from '../game/phares';
 import { ACTE1_CHAPITRES, CHAPTERS, DEFIS, currentChapter, progress } from '../game/quests';
+import { pictoPhare } from './atlas/symboles';
 import { clear, h } from './dom';
 import { iconURL } from './icons';
 import { MapCache } from './map';
@@ -177,7 +178,7 @@ export class Menu {
       list.append(h('div', { class: `recette ${ok ? 'ok' : 'non'}` },
         h('img', { src: iconURL(r.out) }),
         h('div', { class: 'txt' }, h('div', { class: 't' }, `${item(r.out).nom}${r.n > 1 ? ` ×${r.n}` : ''} `, station ? h('span', { class: 'badge', text: station }) : null), ing),
-        h('button', { class: 'btn petit or', text: 'Créer', 'aria-label': `Créer : ${item(r.out).nom}`, 'data-focus': `creer-${r.out}`, disabled: !ok,
+        h('button', { class: 'btn petit action', text: 'Créer', 'aria-label': `Créer : ${item(r.out).nom}`, 'data-focus': `creer-${r.out}`, disabled: !ok,
           onclick: () => { this.hooks.onCraft(r); this.render(); } })));
     }
     this.body.append(head, list);
@@ -186,9 +187,9 @@ export class Menu {
   private renderJournal(): void {
     const ci = currentChapter(this.g.done);
     CHAPTERS.forEach((ch, i) => {
-      if (i === 0) this.body.append(h('div', { class: 'acte', text: 'Acte I — Les Cinq Phares' }));
-      if (i === ACTE1_CHAPITRES) this.body.append(h('div', { class: 'acte', text: 'Acte II — La Lumière d’en haut' }));
-      const box = h('div', { class: `chapitre${i > ci ? ' verrou' : ''}` }, h('h3', { text: i > ci ? `${ch.titre} — à venir` : ch.titre }));
+      if (i === 0) this.body.append(h('div', { class: 'acte', text: 'Acte I · Les Cinq Phares' }));
+      if (i === ACTE1_CHAPITRES) this.body.append(h('div', { class: 'acte', text: 'Acte II · La Lumière d’en haut' }));
+      const box = h('div', { class: `chapitre${i > ci ? ' verrou' : ''}` }, h('h3', { text: i > ci ? `${ch.titre} · à venir` : ch.titre }));
       if (i <= ci) for (const q of ch.quetes) {
         const done = this.g.done.has(q.id);
         box.append(h('div', { class: `quete${done ? ' ok' : ''}` }, h('span', { class: 'coche' }),
@@ -213,7 +214,7 @@ export class Menu {
     PHARES.forEach((p, i) => {
       const lit = this.g.lit[i];
       const known = lit || i <= this.g.compassTarget() || this.g.compassTarget() < 0;
-      list.append(h('div', { class: 'phare-l' }, h('i', { style: `background:${known ? p.couleur : '#444'};box-shadow:0 0 ${lit ? 12 : 0}px ${p.couleur}` }),
+      list.append(h('div', { class: `phare-l${known ? '' : ' inconnu'}` }, pictoPhare(p.couleur, lit),
         h('div', { style: 'flex:1' }, h('div', { text: known ? p.nom : 'Phare inconnu' }), h('div', { class: 'f', text: lit ? p.faveur : known ? `Offrande : ${item(p.offrande).nom}` : 'Allume les phares précédents.' })),
         lit && canTravel ? h('button', { class: 'btn petit', text: 'Voyager', onclick: () => this.hooks.onTravel(i) }) : null));
     });

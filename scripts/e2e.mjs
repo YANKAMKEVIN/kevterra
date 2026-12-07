@@ -59,7 +59,7 @@ for (;;) {
     shots.add('fin1');
     await page.waitForSelector('#fin');
     await shot(page, '09_fin_acte1');
-    await page.click('#fin .btn.or');
+    await page.click('#fin .btn.action');
   }
   if (s.phase === 'Chapitre IX' && s.herd >= 2 && !shots.has('lainards')) {
     shots.add('lainards');

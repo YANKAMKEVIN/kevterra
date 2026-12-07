@@ -1,9 +1,10 @@
 /**
  * Écran de chargement : affiché au démarrage et pendant la génération d'un nouveau monde.
- * Les phares s'allument un à un au fil des tronçons construits ; une barre accessible
+ * Les phares de la légende se teintent un à un au fil des tronçons construits ; une échelle accessible
  * (role="progressbar") donne l'avancement aux lecteurs d'écran.
  */
 import { PHARES } from '../game/phares';
+import { cartouche, legendePhares } from './atlas/symboles';
 import { clear, h } from './dom';
 
 let bar: HTMLElement | null = null;
@@ -32,16 +33,19 @@ export function setLoading(text: string | null): void {
   const r = root();
   clear(r);
   r.setAttribute('role', 'status');
-  lamps = PHARES.map((p) => h('i', { style: `color:${p.couleur}` }));
+  const legende = legendePhares([], PHARES.length);
+  lamps = legende.entrees;
   fill = h('div', { class: 'remplissage' });
   bar = h('div', { class: 'barre', role: 'progressbar', 'aria-label': text, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, fill);
   r.append(
-    h('div', { class: 'logo', text: 'KEVTERRA' }),
-    h('div', { class: 'sous', text: 'Les Cinq Phares' }),
-    h('div', { class: 'phares' }, ...lamps),
-    h('div', { class: 'texte', text }),
-    bar,
-    h('div', { class: 'pied', text: 'Explore, récolte, construis et rallume les cinq phares de l’archipel.' }),
+    h('div', { class: 'derive' }),
+    h('div', { class: 'planche' },
+      cartouche('Atlas de l’archipel · Levé en cours'),
+      legende.root,
+      h('div', { class: 'texte', text }),
+      bar,
+      h('div', { class: 'cotes', 'aria-hidden': 'true' }, h('span', { text: '0' }), h('span', { text: '50' }), h('span', { text: '100 %' })),
+      h('div', { class: 'pied', text: 'Explore, récolte, construis et rallume les cinq phares de l’archipel.' })),
   );
   shown = -1;
   setLoadingProgress(0);

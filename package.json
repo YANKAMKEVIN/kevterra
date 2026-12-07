@@ -1,7 +1,7 @@
 {
   "name": "kevterra",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "description": "KEVTERRA — Les Cinq Phares : bac à sable voxel d'exploration et de construction",
   "scripts": {
@@ -45,8 +45,8 @@
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3",
-    "@fontsource/lilita-one": "5.3.0",
-    "@fontsource/nunito": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/space-mono": "5.3.0",
     "three": "^0.170.0"
   }
 }

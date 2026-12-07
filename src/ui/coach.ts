@@ -1,7 +1,7 @@
 /**
  * Main fantôme du premier geste : elle pousse le joystick vers l'avant, le joystick est éclairé et
  * le reste de l'écran assombri. Rien ne prend le toucher (pointer-events: none) : le doigt
- * du joueur passe « à travers » la main. Au clavier, une simple bulle donne les touches.
+ * du joueur passe « à travers » la main. Au clavier, une simple note donne les touches.
  * Pas d'allocation par image : `update` n'écrit dans le DOM que quand l'étape change.
  */
 import { GuideStep, HAND_PATH, guideText } from '../game/guide';
@@ -13,7 +13,7 @@ export class Coach {
   readonly root: HTMLElement;
   private spot = h('div', { class: 'spot' });
   private hand: SVGSVGElement;
-  private bubble = h('div', { class: 'bulle', role: 'status' });
+  private bubble = h('div', { class: 'note', role: 'status' });
   private step: GuideStep = null;
   private touch = false;
 

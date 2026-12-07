@@ -107,7 +107,9 @@ await step('Bureau : démarrage WebGL', async () => {
   const saved = await page.evaluate(() => !!localStorage.getItem('kevterra.monde'));
   check(saved, 'onglet caché : la partie est sauvegardée');
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-  await page.waitForTimeout(800);
+  // En rendu logiciel, la CI peut ne dessiner qu'une image toutes les quelques centaines de ms :
+  // on attend que le temps reparte (5 s au plus) au lieu d'une durée fixe, puis on vérifie l'absence de saut.
+  await page.waitForFunction((t) => window.__kevterra.game.time > t, t2, { timeout: 5000 }).catch(() => {});
   const t3 = await page.evaluate(() => window.__kevterra.game.time);
   check(t3 > t2 && t3 - t2 < 5, `retour au premier plan : le temps repart sans saut (${(t3 - t2).toFixed(2)} s)`);
 

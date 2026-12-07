@@ -1,0 +1,25 @@
+/* Chargement : la feuille se lève. Cartouche, légende des phares qui s'allument, échelle graphique qui se remplit. */
+#chargement, #chargement-fin {
+  position: fixed; inset: 0; z-index: 30; overflow: hidden; display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: var(--papier); color: var(--encre); transition: opacity .4s ease;
+}
+#chargement-fin { opacity: 0; pointer-events: none; }
+#chargement .planche { position: relative; width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; }
+#chargement .planche > .logo { margin-bottom: -8px; }
+#chargement .planche > .sous { align-self: flex-start; }
+#chargement .phares { padding: 8px 0; border-top: var(--trait) solid var(--encre); border-bottom: var(--trait) solid var(--encre); }
+#chargement .phares i { font-size: 12px; }
+#chargement .texte { font-family: var(--font-title); font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+#chargement .barre { position: relative; height: 12px; border: var(--trait) solid var(--encre); background: var(--papier); overflow: hidden; }
+#chargement .barre::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), var(--papier) calc(10% - 1.5px) 10%); }
+#chargement .remplissage { height: 100%; background: var(--orange); transform-origin: left; transform: scaleX(0); transition: transform .25s ease-out; }
+#chargement .cotes { display: flex; justify-content: space-between; margin-top: -10px; font-family: var(--font-title); font-size: 10px; color: var(--encre-2); }
+#chargement .pied { font-size: 12px; line-height: 1.4; color: var(--encre-2); }
+@media (max-height: 450px) {
+  #chargement .planche { width: min(640px, 100%); gap: 8px; }
+  #chargement .phares { grid-template-columns: repeat(3, 1fr); padding: 5px 0; }
+  #chargement .pied { display: none; }
+  #chargement .logo { font-size: clamp(34px, 5.6vw, 56px); }
+}
+@media (prefers-reduced-motion: reduce) { #chargement .remplissage { transition: none; } }

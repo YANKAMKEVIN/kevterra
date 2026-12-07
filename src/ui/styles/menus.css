@@ -1,0 +1,118 @@
+/* Fenêtres : une feuille de papier posée sur la carte. Onglets d'index, cases carroyées, carnet de relevé. */
+.ecran { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: var(--voile); padding: 12px; }
+.fenetre {
+  width: min(920px, 100%); max-height: min(640px, calc(100vh - 24px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--feuille); color: var(--encre);
+  border: 2px solid var(--encre); box-shadow: 6px 6px 0 rgba(30, 30, 30, 0.45);
+}
+.onglets {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 4px; padding: 8px 8px 0;
+  border-bottom: 2px solid var(--encre); counter-reset: planche;
+  background-color: var(--papier-2); background-image: var(--courbes-pales); background-size: var(--tuile, 600px);
+}
+.onglets button {
+  flex: 1 1 auto; max-width: 190px; min-height: 48px; padding: 6px 9px; margin-top: 4px;
+  background: var(--papier); color: var(--encre);
+  border: var(--trait) solid var(--encre); border-bottom: 0;
+  font-family: var(--font-title); font-weight: 700; font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.onglets button[role=tab] { counter-increment: planche; }
+.onglets button[role=tab]::before { content: counter(planche) ' '; font-weight: 400; color: var(--encre-2); }
+.onglets button.actif { background: var(--encre); color: var(--papier); }
+.onglets button.actif::before { color: var(--papier); }
+.onglets .fermer { flex: 0 0 48px; margin-left: auto; font-size: 18px; }
+.contenu { flex: 1; overflow: auto; padding: 14px; }
+
+/* Cases : un carroyage, chaque case est une maille de la carte. */
+.grille { display: grid; grid-template-columns: repeat(9, 50px); justify-content: center; border-top: 1px solid var(--encre); border-left: 1px solid var(--encre); width: max-content; margin: 0 auto; }
+.grille.rapide { margin-bottom: 12px; }
+.case {
+  position: relative; width: 50px; height: 50px; display: grid; place-items: center;
+  background: var(--papier-2); border-right: 1px solid var(--encre); border-bottom: 1px solid var(--encre);
+}
+.case img { width: 40px; height: 40px; image-rendering: pixelated; pointer-events: none; }
+.case .n {
+  position: absolute; right: 0; bottom: 0; padding: 0 3px;
+  background: var(--papier); color: var(--encre); border-left: 1px solid var(--encre); border-top: 1px solid var(--encre);
+  font-family: var(--font-title); font-weight: 700; font-size: 11px; line-height: 1.25;
+}
+.case.sel { box-shadow: inset 0 0 0 3px var(--orange); background: var(--papier); }
+.case.choisie { outline: 2px dashed var(--foret); outline-offset: -5px; }
+.infos { margin-top: 12px; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; min-height: 48px; color: var(--encre-2); font-size: 13px; line-height: 1.4; }
+.infos b { color: var(--encre); font-weight: 600; }
+
+/* Artisanat : une ligne par recette, comme un tableau de nomenclature. */
+.recettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 14px; }
+.recette { display: flex; gap: 10px; align-items: center; padding: 8px 0 8px 8px; border-bottom: 1px dotted var(--encre-2); border-left: 4px solid var(--papier-3); }
+.recette.ok { border-left-color: var(--foret); }
+.recette.non { color: var(--encre-2); }
+.recette.non > img { opacity: 0.5; }
+.recette img { width: 40px; height: 40px; image-rendering: pixelated; }
+.recette .txt { flex: 1; min-width: 0; }
+.recette .t { font-weight: 600; font-size: 14px; }
+.recette .ing { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px; font-family: var(--font-title); font-size: 11px; }
+.recette .ing span { display: inline-flex; align-items: center; gap: 2px; }
+.recette .ing img { width: 18px; height: 18px; }
+.recette .ing .manque { color: var(--rouille); font-weight: 700; }
+.badge {
+  display: inline-block; padding: 1px 6px; border: 1px solid var(--encre); background: var(--papier); color: var(--encre);
+  font-family: var(--font-title); font-weight: 700; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle;
+}
+
+/* Carnet : chapitres et objectifs, cases à cocher tracées à l'encre. */
+.acte {
+  margin: 18px 0 10px; padding: 5px 10px; background: var(--encre); color: var(--papier);
+  font-family: var(--font-title); font-weight: 700; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.acte:first-child { margin-top: 0; }
+.chapitre { margin-bottom: 14px; }
+.chapitre h3 {
+  margin: 0 0 4px; padding-bottom: 3px; border-bottom: var(--trait) solid var(--encre);
+  font-family: var(--font-title); font-weight: 700; font-size: 15px; color: var(--encre);
+}
+.chapitre.verrou h3 { color: var(--encre-2); font-weight: 400; border-bottom: 1px dashed var(--encre-2); }
+.quete { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px dotted var(--papier-3); font-size: 14px; }
+.quete .coche { width: 18px; height: 18px; border: var(--trait) solid var(--encre); background: var(--papier); }
+.quete.ok { color: var(--encre-2); }
+.quete.ok .coche { background: var(--foret); display: grid; place-items: center; color: var(--papier); font-size: 13px; font-weight: 700; line-height: 1; }
+.quete.ok .coche::after { content: '✓'; }
+.quete .astuce { color: var(--encre-2); font-size: 12px; line-height: 1.35; }
+.quete .prog { font-family: var(--font-title); font-weight: 700; font-size: 12px; color: var(--encre); }
+
+/* Carte : la feuille de terrain et sa légende. */
+.carte-zone { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+.carte-zone canvas {
+  width: min(420px, 86vw); height: min(420px, 86vw); image-rendering: pixelated; background: var(--papier-2);
+  border: 2px solid var(--encre); outline: 1px solid var(--encre); outline-offset: 3px; margin: 4px;
+}
+.liste-phares { display: flex; flex-direction: column; min-width: 240px; flex: 1; }
+.phare-l { display: flex; gap: 10px; align-items: center; min-height: 48px; padding: 6px 0; border-bottom: 1px dotted var(--encre-2); font-size: 14px; font-weight: 600; }
+.phare-l .picto { width: 24px; height: 24px; }
+.phare-l .f { font-size: 12px; font-weight: 400; color: var(--encre-2); }
+.phare-l.inconnu { color: var(--encre-2); font-weight: 400; }
+
+/* Options. */
+.options { display: grid; gap: 14px; max-width: 480px; margin: 0 auto; }
+.options label { display: grid; gap: 6px; font-weight: 600; }
+.options input[type=range] { width: 100%; min-height: 28px; accent-color: var(--orange); }
+.options input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--foret); }
+.options .ligne { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; min-height: 28px; }
+.options .ligne span:last-child:not(:first-child) { font-family: var(--font-title); font-weight: 700; font-size: 13px; }
+.aide { color: var(--encre-2); font-size: 13px; line-height: 1.7; }
+.aide kbd { padding: 0 5px; border: 1px solid var(--encre); background: var(--papier); color: var(--encre); font-family: var(--font-title); font-weight: 700; font-size: 11px; }
+
+@media (max-width: 760px) {
+  .case { width: 40px; height: 40px; }
+  .case img { width: 32px; height: 32px; }
+  .grille { grid-template-columns: repeat(9, 36px); }
+  .grille .case { width: 36px; height: 36px; }
+  .grille .case img { width: 28px; height: 28px; }
+  .case .n { font-size: 10px; padding: 0 2px; }
+}
+/* Téléphone couché : la place suffit pour des cases d'au moins 44 px, au doigt (barre rapide et sac). */
+@media (max-width: 760px) and (min-width: 500px) {
+  .grille .case { width: 44px; height: 44px; }
+  .grille .case img { width: 34px; height: 34px; }
+  .grille { grid-template-columns: repeat(9, 44px); }
+}
