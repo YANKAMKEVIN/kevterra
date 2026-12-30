@@ -241,7 +241,20 @@ for (const [label, device] of [['iPhone SE couché', { ...devices['iPhone SE'], 
     const ctx = await newContext(device);
     const page = await ctx.newPage();
     watch(page, label);
-    await newWorld(page, 'doigt');
+    await newWorld(page, '42');
+    // Même trajet dégagé que le contrôle Android, avec de vrais événements tactiles.
+    const cdp = await ctx.newCDPSession(page);
+    const joy = await page.locator('#joy').boundingBox();
+    const before = await page.evaluate(() => ({ x: window.__kevterra.game.body.x, z: window.__kevterra.game.body.z }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy.x + joy.width / 2, y: joy.y + 10 }] });
+    try {
+      await page.waitForFunction(() => window.__kevterra.controls.read().forward > 0.5);
+      await page.waitForFunction(([x, z]) => Math.hypot(window.__kevterra.game.body.x - x, window.__kevterra.game.body.z - z) > 0.5, [before.x, before.z]);
+      check(true, 'joystick tactile : axe avant reçu et déplacement supérieur à un demi-bloc');
+    } finally {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    check(await page.evaluate(() => !window.__kevterra.controls.moving), 'joystick tactile : retour au repos après relâchement');
     const small = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed')
       .map((e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.focus ?? e.id ?? e.textContent.trim().slice(0, 14), w: Math.round(r.width), h: Math.round(r.height) }; })
       .filter((r) => r.w > 0 && (r.w < 44 || r.h < 44)), sel);
