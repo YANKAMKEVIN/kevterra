@@ -67,6 +67,9 @@ try {
   await retourVers(page, 'titre', 'retour depuis les options : titre');
 
   // Nouveau monde : génération, puis commandes tactiles.
+  // Terrain reproductible : une graine aléatoire pouvait placer un arbre/relief devant le
+  // joueur et faire passer une collision légitime pour une panne du joystick (0,4 bloc).
+  await page.locator('.graine input').fill('42');
   await tapOn(page, '#b-nouveau');
   if (!(await until(page, 'le monde est généré', () => window.__kevterra.state === 'jeu' && !window.__kevterra.loading && !document.getElementById('chargement'), 90000))) throw new Error("le monde n'a pas fini de se générer");
   check(await page.evaluate(() => !document.getElementById('tactile')?.classList.contains('cache')), 'commandes tactiles affichées (joystick et boutons)');
@@ -83,6 +86,7 @@ try {
   await sh(`input motionevent DOWN ${joy.x} ${joy.haut}`);
   let avance = false;
   try {
+    check(await until(page, 'axe avant du joystick reçu', () => window.__kevterra.controls.read().forward > 0.5, 8000), 'joystick : axe avant transmis au jeu');
     avance = await page
       .waitForFunction(([x, z]) => { const b = window.__kevterra.game.body; return Math.hypot(b.x - x, b.z - z) > 0.5; }, [p0.x, p0.z], { timeout: 30000 })
       .then(() => true, () => false);
@@ -92,6 +96,7 @@ try {
     console.log(`      joystick sous le doigt : ${bouton}`);
   }
   const p1 = await position(page);
+  check(await until(page, 'joystick relâché', () => !window.__kevterra.controls.moving, 8000), 'joystick : axe remis au repos au relâchement');
   const d = Math.hypot(p1.x - p0.x, p1.z - p0.z);
   if (!check(avance && d > 0.5, `joystick tactile : le Faiseur avance de ${d.toFixed(1)} blocs, doigt gardé posé`)) await diag('joystick');
 

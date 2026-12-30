@@ -20,7 +20,10 @@ export const check = (ok, msg) => {
   return ok;
 };
 
-const [device] = await android.devices();
+const devices = await android.devices();
+const serial = process.env.ANDROID_SERIAL;
+if (!serial && devices.length > 1) throw new Error('Plusieurs appareils : définir ANDROID_SERIAL pour choisir celui du test.');
+const device = serial ? devices.find((d) => d.serial() === serial) : devices[0];
 if (!device) {
   console.error('Aucun appareil Android (adb devices est vide).');
   process.exit(1);
